@@ -90,4 +90,5 @@ of a newspaper there.
 3. The geometry with a quick light, and pictures of it. Correct this before anything else: every later step depends on it.
 4. The final light, for day and evening together.
 5. The words, in French first. Then `sources.json`, the waiting pictures (`tools/previews.mjs`), the weights (`tools/weights.mjs`).
-6. `npm run verify`, then pictures in both lights at three sizes, then readers.
+6. `npm run verify`, then pictures in both lights at three sizes, then readers: `tools/standalone.mjs` makes a page they can try before
+   the module is installed. It holds copies of the documents' images, so it stays private.

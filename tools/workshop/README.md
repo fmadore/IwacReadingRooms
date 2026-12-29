@@ -30,7 +30,7 @@ Nothing here is needed to run the module or to change its engine. You need it to
 `chemins.py` says where things are, `reseau.py` how to ask the collection's site: one request at a time.
 
 - `mesures/` holds what was read off the images, by eye or by a script. It is in Git.
-- `local/` never is: digitised images, which have their rights holders, datasets, light being computed, and `local.json`, the only file that names the library: `{"source": "…"}`, as in the records' `dcterms:source`.
+- `local/` never is: digitised images and their straightened copies (`net/`, for `tools/standalone.mjs`), which have their rights holders, datasets, light being computed, and `local.json`, the only file that names the library: `{"source": "…"}`, as in the records' `dcterms:source`.
 
 ## Set up
 

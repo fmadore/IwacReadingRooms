@@ -5,6 +5,7 @@ const DEFAUT = {
   lang: 'fr',
   room: '',
   assets: './', // le dossier asset/ du module, ou son équivalent à côté d'une page autonome
+  folder: '', // le dossier de la salle, quand il n'est pas à sa place dans asset/ : une page autonome (tools/standalone.mjs)
   version: '', // change l'adresse des fichiers à chaque version du module
   images: 'copies', // « omeka » : les images de la collection, mises au net ici ; « copies » : déjà nettes, dans le dossier de la salle
   files: '', iiif: '', // où Omeka garde ses images, et son service IIIF
@@ -22,7 +23,7 @@ export const reglages = { ...DEFAUT, ...(ilot ? JSON.parse(ilot.textContent) : {
 
 const complete = (chemin) => { const u = new URL(chemin, typeof document === 'undefined' ? 'http://localhost/' : document.baseURI); if (reglages.version) u.searchParams.set('v', reglages.version); return u.href; };
 /** Un fichier de la salle ouverte : data/…, img/…, logos/… */
-export const adresse = (f) => complete(`${reglages.assets}rooms/${reglages.room}/${f}`);
+export const adresse = (f) => complete(`${reglages.folder || `${reglages.assets}rooms/${reglages.room}/`}${f}`);
 /** Un fichier du moteur. */
 export const adresseMoteur = (f) => complete(`${reglages.assets}${f}`);
 /** La notice d'un document : { f : son identifiant, id : son numéro dans Omeka }. */

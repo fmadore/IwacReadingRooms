@@ -20,7 +20,7 @@ exists as a list.
 | `asset/dist/` | built by `npm run build`, not committed |
 | `scripts/` | the build, the translation catalogue, the test pages |
 | `tests/` | `php/`, `js/`, `browser/`, `omeka/` (a real Omeka), `phpstan/`, `fixtures/` |
-| `tools/` | what makes a room: `make_sources.py`, `previews.mjs`, `weights.mjs`, and the [workshop](tools/workshop/README.md) for its furniture, materials, light and documents. Never shipped |
+| `tools/` | what makes a room: `make_sources.py`, `previews.mjs`, `weights.mjs`, `standalone.mjs` (a page to try without Omeka), and the [workshop](tools/workshop/README.md) for its furniture, materials, light and documents. Never shipped |
 
 ## Rules of the rooms
 
