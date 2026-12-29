@@ -51,8 +51,11 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .choix{display:flex;flex-wrap:wrap;gap:.4rem;margin-left:auto}
 .choix :is(button,a){min-height:40px;padding:.4rem .75rem;font-size:.875rem;white-space:nowrap}
 .choix a{display:inline-flex;align-items:center;border:1px solid var(--bord-fort);color:var(--encre);font:500 .875rem/1.2 var(--outil);text-decoration:none}
-.choix a:hover{border-color:var(--encre);background:var(--leve);text-decoration:underline}
-.choix :is([aria-pressed=true],[aria-expanded=true]){background:var(--encre);border-color:var(--encre);color:var(--surface)}
+.choix a:hover{border-color:var(--encre);text-decoration:underline}
+.choix a:not([aria-current]):hover{background:var(--leve)}
+#tablee b{font-weight:700;font-variant-numeric:tabular-nums}
+#tablee .court{display:none}
+.choix :is([aria-pressed=true],[aria-expanded=true],[aria-current=true]){background:var(--encre);border-color:var(--encre);color:var(--surface)}
 #son svg{width:1.15rem;height:1.15rem;margin:-.2rem .4rem -.25rem -.1rem;fill:none;stroke:currentColor;stroke-width:1.75}
 #son .plein{fill:currentColor;stroke-linejoin:round}
 #son[aria-pressed=true] .coupe,#son:not([aria-pressed=true]) .onde{display:none}
@@ -77,7 +80,9 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .attente{position:absolute;left:50%;top:1rem;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);padding:.6rem .9rem;text-align:center}
 .jauge{display:block;height:3px;margin-top:.45rem;background:var(--bord)}
 .jauge i{display:block;height:100%;width:0;background:var(--encre);transition:width .2s}
-.astuce{position:absolute;left:50%;top:1rem;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);padding:.5rem .9rem;text-align:center;pointer-events:none}
+/* à droite, sous les boutons : le document, au milieu, reste lisible */
+.astuce{position:absolute;z-index:4;right:calc(var(--cache,0px) + 1rem);top:1rem;width:max-content;max-width:calc(100% - var(--cache,0px) - 2rem);padding:.5rem .9rem;text-align:center;pointer-events:none}
+.app.liste .astuce{top:auto;bottom:1rem;right:auto;left:50%;transform:translateX(-50%)}
 .bulle{position:absolute;left:0;top:0;max-width:19rem;padding:.45rem .7rem;pointer-events:none;overflow-wrap:break-word;z-index:2}
 .bulle b{display:block;font:600 1rem/1.3 var(--texte)}
 .bulle b+span{margin-top:.1rem}
@@ -97,7 +102,7 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .cartel .actes{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.65rem}
 .cartel .actes>*{min-height:40px;padding-block:.35rem}
 .app.document .cartel{max-width:18.5rem}
-.app:not(.document) .actes,.app.ouverte .cartel,.app.pres .cartel,.cartel[hidden]{display:none}
+.app:not(.document) .actes,.app.pres .actes,.app.ouverte .cartel,.app.pres:not([data-arret=table]) .cartel,.cartel[hidden],#decote-cartel{display:none}
 .pas{display:grid;grid-template-columns:repeat(3,auto);gap:3px;margin-left:auto}
 .pas button{width:44px;height:44px;padding:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pas [data-pas=arriere]{grid-column:2}
@@ -105,6 +110,7 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .pas svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:square;pointer-events:none}
 .app.document .pas{display:none}
 .commandes{flex:1;display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;pointer-events:none}
+.gauche{display:flex;flex-wrap:wrap;gap:.5rem}
 .app.document:not(.ouverte) .commandes{flex:none;margin-left:auto}
 .commandes>*{pointer-events:auto}
 .paire{display:flex}
@@ -112,7 +118,7 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .paire button:hover,.paire button:focus-visible{z-index:1}
 /* posé sur l'image, l'anneau de foyer a besoin de son propre fond */
 .bas :is(button:focus-visible){outline-offset:1px;box-shadow:0 0 0 6px var(--surface)}
-.app.liste .voir,.app:not([data-dessin=pret]) .voir,.app.pres .paire{display:none}
+.app.liste .voir,.app:not([data-dessin=pret]) .voir,.app.pres:not([data-arret=table]) .paire{display:none}
 
 .fiche{position:absolute;inset:0 0 0 auto;width:clamp(19rem,36vw,27rem);z-index:3;background:var(--surface);border-left:1px solid var(--bord-fort);container-type:inline-size;overflow-wrap:break-word;overflow-y:auto;overscroll-behavior:contain;padding:0 clamp(1rem,2vw,1.5rem) 2rem;scrollbar-gutter:stable;display:flex;flex-direction:column;visibility:hidden;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.7,.2,1),visibility 0s .28s}
 .app.ouverte .fiche,.app.liste .fiche{visibility:visible;transform:none;transition-delay:0s}
@@ -130,6 +136,7 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
   .app:not(.liste) .fiche{inset:auto 0 0 0;width:auto;height:54%;border-left:0;border-top:1px solid var(--bord-fort);transform:translateY(100%)}
   .app.ouverte:not(.liste) .fiche{transform:none}
   .bas{right:0;bottom:var(--cache,0px)}
+  .astuce{right:1rem;max-width:calc(100% - 2rem)}
 }
 @media (max-width:640px){.rare{display:none}}
 @media (max-width:720px){.lieu,#heure{display:none}[data-dessin=pret]:not(.liste) .heure{display:block}}
@@ -142,15 +149,33 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
   .app:not(.document) .bas{flex-direction:column-reverse;align-items:stretch}
   .pas{align-self:flex-end}
   .cartel,.app.document .cartel{max-width:none}
+  .app.pres .cartel{display:none}
+  .app.document:not(.pres) #decote{display:none} /* le cartel, juste au-dessus, a la place de le dire en entier */
+  #decote-cartel{display:inline-block}
+  .app:is([data-arret=coupure],[data-arret=numero]) .cartel #lire{display:none} /* « Fiche », en haut, fait la même chose */
   .commandes button{padding-inline:.7rem}
   .app.document:not(.ouverte) .commandes{flex:1 1 100%;gap:.4rem;flex-wrap:nowrap}
+  .app.document.pres:not(.ouverte) .commandes{flex-wrap:wrap}
+  .gauche{gap:.4rem}
   .commandes button.pile{padding-inline:.5rem;font-size:.875rem;letter-spacing:-.01em}
   .quoi{display:none}
   .pile .quoi{display:inline}
   .sens{display:inline-block}
   button:not(.pile) .sens::first-letter{text-transform:uppercase}
 }
-@media (max-width:410px){.tete h1{width:min-content;white-space:normal;font-size:1.0625rem;line-height:1.05}}
+/* ce qu'il y a sur la table a sa place dans l'en-tête : le reste s'efface un peu plus tôt, pour qu'il tienne toujours sur une ligne */
+@media (max-width:850px){.tete:has(#tablee:not([hidden])) :is(.lieu,#heure){display:none}.app[data-dessin=pret]:not(.liste):has(#tablee:not([hidden])) .heure{display:block}}
+@media (max-width:760px){#tablee .long{display:none}#tablee .court{display:inline}}
+@media (max-width:700px){.tete:has(#tablee:not([hidden])) .rare{display:none}}
+@media (max-width:475px){
+  .tete h1{width:min-content;white-space:normal;font-size:1.0625rem;line-height:1.05}
+  #tablee:not([hidden])~#son .mot{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #tablee:not([hidden])~#son svg{margin-inline:0}
+  .app.ouverte #tablee:not([hidden])~#son{display:none} /* la fiche ouverte, « Sans la 3D » revient : une seule ligne quand même */
+  .cartel h2{font-size:1.0625rem}
+  .cartel .actes>*{padding-inline:.6rem;font-size:.875rem}
+}
+@media (max-width:356px){.tete{padding-inline:.5rem}.tete h1{font-size:1rem}.choix{gap:.25rem}.choix :is(button,a){padding-inline:.4rem}}
 @media (max-height:460px){.cartel p:not(#cartel-geste){display:none}.cartel{padding-block:.45rem .5rem}}
 
 /* ---------------------------------------------------------------- la fiche */
@@ -289,12 +314,31 @@ details .note li+li{margin-top:.3rem}
 .alaune b{font-weight:inherit}
 .alaune span{display:block;margin-bottom:.15rem;font:600 .9375rem/1.3 var(--etroit);color:var(--encre-claire)}
 .gestes{display:flex;flex-wrap:wrap;gap:.5rem}
+@media (min-width:561px){.app[data-dessin=pret]:not(.liste) .gestes [data-decote]{display:none}}
 .sommaire{border-top:1px solid var(--encre)}
 .sommaire details:first-child{border-top:0}
 .sommaire summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;font:600 1.0625rem/1.35 var(--texte)}
 .sommaire summary::before{margin-top:.42rem}
 .sommaire .capitales{font-size:.9375rem;line-height:1.4;letter-spacing:.015em}
 .sommaire small{letter-spacing:0;display:block;font:500 .875rem/1.35 var(--outil);color:var(--encre-claire)}
+/* la table : les documents mis de côté, l'un après l'autre */
+.decotes{border-top:1px solid var(--encre)}
+.decotes>li{display:flex;flex-direction:column;padding-block:.8rem;border-bottom:1px solid var(--filet)}
+.decotes .vide{margin:-.2rem 0 .6rem}
+.decotes a{text-decoration:none}
+.decotes b{font-weight:600;font-size:1.125rem;line-height:1.35}
+.decotes a:hover b,.decotes .ou a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
+.decotes .ou{display:flex;align-items:center;gap:1rem;margin-top:.35rem;font:400 .9375rem/1.4 var(--outil)}
+.decotes .ou a{flex:1}
+.decotes .ou button{flex:none}
+.decotes button{min-height:40px;padding-block:.35rem}
+#a-copier{width:100%;padding:.6rem .7rem;font:400 .9375rem/1.5 var(--outil);color:var(--encre);background:var(--creux);border:1px solid var(--bord-fort);resize:vertical}
+/* sans le dessin, la liste tient lieu de table : les documents y sont côte à côte, avec leur image */
+.app:is(.liste,[data-dessin=absent])[data-arret=table] .fiche{padding-inline:max(1rem,(100% - 68rem)/2)}
+@container (min-width:40rem){
+  .app:is(.liste,[data-dessin=absent]) .decotes{display:grid;grid-template-columns:1fr 1fr;column-gap:2rem}
+  .app:is(.liste,[data-dessin=absent]) .decotes .ou{margin-top:auto;padding-top:.6rem}
+}
 .parcours{border-top:3px double var(--encre);padding-top:.7rem}
 .parcours h3{font-size:1.125rem}
 .parcours .suite{margin-top:.5rem;border-top-color:var(--filet)}
@@ -309,13 +353,33 @@ details .note li+li{margin-top:.3rem}
 @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important}}
 @media (forced-colors:active){.legende dt,.jauge i{background:Highlight;forced-color-adjust:none}}
 
+/* ---------------------------------------------------------------- sur papier : la fiche, en entier, et l'adresse des notices à la place des boutons */
+.adresse{display:none}
+@page{margin:15mm}
+@media print{
+  :root,:root[data-theme]{color-scheme:light}
+  html,body,.app{height:auto}
+  body{overflow:visible;font-size:11pt}
+  .app{display:block}
+  .tete{padding-inline:0}
+  .corps{position:static;overflow:visible}
+  .app .fiche.fiche.fiche.fiche{position:static;display:block;width:auto;height:auto;padding:0;border:0;overflow:visible;visibility:visible;transform:none;container-type:normal}
+  .salle,.site,.choix,.astuce,.fiche-tete,.avis,.gestes,.decotes button,.parcours,.pied .clavier,#a-copier,#a-copier+*{display:none!important}
+  .adresse{display:block;margin-top:.35rem;font:400 .875rem/1.4 var(--outil);color:var(--encre-claire);overflow-wrap:anywhere}
+  .une :is(img,canvas){width:auto;max-width:100%;max-height:220mm}
+  .decotes>li,.une,.suite li,.sommaire details{break-inside:avoid}
+  h2,h3,.date{break-after:avoid}
+  .contenu a{color:inherit;text-decoration:none}
+}
+
 /* ---------------------------------------------------------------- au doigt : au moins 44 pixels à toucher */
 @media (pointer:coarse){
   .tete h1 a{position:relative}
   .tete h1 a::after{content:"";position:absolute;inset:-.5rem 0}
   .fil{padding:0}
   .fil a{min-height:2.75rem}
-  .choix :is(button,a),.cartel .actes>*{min-height:44px}
+  .choix :is(button,a),.cartel .actes>*,.decotes button{min-height:44px}
+  .decotes .ou a{display:inline-block;padding-block:.75rem}
   .site{width:44px;height:44px}
   .fiche-tete button{width:44px;height:44px}
   .pas button{width:50px;height:50px}

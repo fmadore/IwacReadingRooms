@@ -87,7 +87,8 @@ const SOMMET = `
     #endif
     mat4 m = modelMatrix;
     vec4 w = m * vec4( p, 1.0 );
-    vP = w.xyz * uMiroir; vN = normalize( mat3( m ) * normal ) * uMiroir;
+    mat3 q = mat3( m ); // divisé par le carré de l'échelle : un papier que l'on aplatit s'éclaire comme un papier plat
+    vP = w.xyz * uMiroir; vN = normalize( q * ( normal / vec3( dot( q[0], q[0] ), dot( q[1], q[1] ), dot( q[2], q[2] ) ) ) ) * uMiroir;
     #ifdef SONDE
       sonder( vP, vN, vE, vD );
     #endif

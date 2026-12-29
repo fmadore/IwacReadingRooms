@@ -65,6 +65,10 @@ Togo's file is commented line by line; start from a copy. The parts that decide 
 - `tas`: the piles. `isole` marks one that holds a single issue and that only a walker finds.
 - `periodiques`: titles the collection has in complete issues.
 - `page`, `format`, `journaux`: how the newspapers look around a clipping. Only the hatching depends on them.
+- `plateau`: the free part of the reading table, where readers spread what they set aside. In centimetres, from the point where
+  a document is read: `x`, left to right; `z`, from the wall to the edge; `fond`, how far one can go sideways at the back,
+  behind `devant`, when a lamp stands there; `bout`, where the table ends; `epais`, how thick is what lies between `x` and
+  `bout`, a pencil in Togo. Leave room for eight documents: `npm test` spreads them and checks that no name is hidden.
 - `ambiances`: which lamps are lit, and how far the eye opens at each stop.
 
 ## What the engine still assumes

@@ -19,23 +19,31 @@ export const aPlusFin = (f) => !!origine(f);
 /** L'adresse de l'image, sans la mettre au net : pour un navigateur qui ne laisse pas lire une image. Vide pour une couverture, dont le cachet doit rester estompé. */
 export const telleQuelle = (f) => (f.startsWith('unes/') ? '' : origine(f) ? `${reglages.files}large/${origine(f).h}.jpg` : adresse(`${f}.webp`));
 
-// ---------------------------------------------------------------- l'ouvrier
+// ---------------------------------------------------------------- les ouvriers
 
-let ouvrier = null, appels = 0; const attente = new Map();
+// Un ouvrier nettoie une image à la fois. Une table pleine en demande huit d'un coup : on en engage alors d'autres, trois au plus.
+const EQUIPE = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)), libres = [], file = [];
+let engages = 0, sans = false; // sans : ce navigateur n'a pas pu en engager, la page fait le travail
+const iciMeme = ({ image: [blob, recette, retourne], rendre, refuser }) => import('./net-ouvrier.js').then((m) => m.mettreAuNet(blob, recette, retourne)).then(rendre, refuser);
 function engager() {
-  if (ouvrier !== null) return ouvrier;
-  try {
-    ouvrier = new Worker(new URL(`net-ouvrier.js?v=${reglages.version}`, import.meta.url), { type: 'module' });
-    ouvrier.onmessage = ({ data: { n, image, erreur } }) => { const a = attente.get(n); attente.delete(n); if (a) { if (image) a.rendre(image); else a.refuser(new Error(erreur)); } };
-    ouvrier.onerror = () => { ouvrier = false; for (const a of attente.values()) a.ici(); attente.clear(); }; // il n'a pas pu se charger : la page fait le travail
-  } catch { ouvrier = false; }
-  return ouvrier;
+  const w = new Worker(new URL(`net-ouvrier.js?v=${reglages.version}`, import.meta.url), { type: 'module' });
+  let tache = null;
+  w.onmessage = ({ data: { image, erreur } }) => { const { rendre, refuser } = tache; tache = null; libres.push(o); if (image) rendre(image); else refuser(new Error(erreur)); distribuer(); };
+  w.onerror = () => { sans = true; if (tache) file.push(tache); tache = null; distribuer(); }; // il n'a pas pu se charger
+  const o = { donner(t) { tache = t; w.postMessage(t.image); } };
+  engages++;
+  return o;
 }
-const iciMeme = (blob, recette, retourne) => import('./net-ouvrier.js').then((m) => m.mettreAuNet(blob, recette, retourne));
-const mettreAuNet = (blob, recette, retourne) => (engager() ? new Promise((rendre, refuser) => {
-  attente.set(++appels, { rendre, refuser, ici: () => iciMeme(blob, recette, retourne).then(rendre, refuser) });
-  ouvrier.postMessage({ n: appels, blob, recette, retourne });
-}) : iciMeme(blob, recette, retourne));
+function distribuer() {
+  while (file.length) {
+    let o = null;
+    if (!sans) try { o = libres.pop() || (engages < EQUIPE ? engager() : null); if (!o) return; } catch { sans = true; }
+    // la dernière demandée d'abord : c'est elle que l'on attend. Une image fine ne passe jamais avant une image que l'on n'a pas encore du tout
+    const i = file.findLastIndex((x) => !x.fine), [t] = file.splice(i < 0 ? -1 : i, 1);
+    if (sans) iciMeme(t); else o.donner(t);
+  }
+}
+const mettreAuNet = (fine, ...image) => new Promise((rendre, refuser) => { file.push({ fine, image, rendre, refuser }); distribuer(); });
 
 // ---------------------------------------------------------------- demander une image
 
@@ -46,5 +54,5 @@ export async function lireImage(f, { fine = false, retourne = false, compter } =
   // « !l,h » : au plus cette taille. Demander une largeur fixe échoue (400) quand l'original est plus étroit.
   const iiif = `${reglages.iiif}${o.m}/full/!1600,1600/0/default.jpg`, large = `${reglages.files}large/${o.h}.jpg`;
   const blob = await recevoir(fine ? iiif : large).catch((e) => { if (fine) throw e; return recevoir(iiif); });
-  return mettreAuNet(blob, o, retourne);
+  return mettreAuNet(fine, blob, o, retourne);
 }

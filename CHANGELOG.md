@@ -2,6 +2,21 @@
 
 All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning](https://semver.org/); dates are ISO 8601.
 
+## Unreleased
+
+### Added
+
+- **A table to set documents aside.** *Set aside*, on a clipping or an issue, leaves it on the reading table while the reader goes and finds others. The table holds eight documents, side by side: one can compare them, look at each up close and slide to the next, sort them by date, see which keywords several of them share, and copy the list with the address of each record. The browser remembers the table; *Copy the link* shows it to someone else without changing their own. It works in the room, in the list and in the block.
+- **The list prints.** On paper, the page is the list alone, without its buttons, and each record is named by its address. Printed from *Without 3D*, a table comes out with the image of each document: a file ready for a class.
+
+### Changed
+
+- Images from the collection are cleaned up to three at a time, and each one faster: a table of eight documents is ready in half the time.
+
+### Fixed
+
+- An address damaged on its way, with a stray `%` in it, leads to the room instead of stopping the visit.
+
 ## 0.1.0 — 2026-12-29
 
 The first version: one room, its page and its block. Omeka S 4.2 or later, PHP 8.4 or later.

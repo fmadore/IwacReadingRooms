@@ -86,6 +86,7 @@ export default {
     'The folders with blue tabs for Le Rendez-Vous and the five issues taken out of them; the display stand for Le Pacific and the old magazines lying on top.',
     'The position of the labels and chalk marks, and the colour of the slips. In the photographs, some are blue; here, blue is kept for the collection.',
     'The state of the walls, the entrance, the door, the filing drawers and their letters, the sorting table and the note on it, the reading table and its lamp.',
+    'The photocopies on your table when you set aside a Togo-Presse clipping: the volume itself goes back to its place.',
     'The ‘Berlin’ card between the volumes from 1970 and 2000. The clippings from those years, however, really are in the collection.',
   ],
   reserve: 'A quarter of Togo-Presse without any clipping is not drawn. It may well exist.',

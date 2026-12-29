@@ -98,6 +98,7 @@ export default {
     'Les chemises à onglet bleu du Rendez-Vous et les cinq numéros qui en sont sortis ; le présentoir du Pacific et les vieilles revues posées dessus.',
     'La place des étiquettes et de ce qui est écrit à la craie, et la couleur des fiches. Sur les photographies, certaines sont bleues ; ici, le bleu est réservé à la collection.',
     'L’état des murs, l’entrée, la porte, les classeurs et leurs lettres, la table de tri et la note posée dessus, la table de lecture et sa lampe.',
+    'Les photocopies posées sur votre table quand vous mettez de côté une coupure de Togo-Presse : le volume, lui, retourne à sa place.',
     'La fiche « Berlin » entre les volumes de 1970 et de 2000. Les coupures de ces années-là, elles, sont bien dans la collection.',
   ],
   reserve: 'Un trimestre de Togo-Presse sans aucune coupure n’est pas dessiné. Il existe peut-être.',

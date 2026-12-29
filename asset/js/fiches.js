@@ -6,13 +6,14 @@ import { LIEU } from './lieu.js';
 import { reglages, adresse, notice, recherche } from './adresses.js';
 import { LANGUES, ecart, voisine, logoDe, morceau, uneDe, pageDe, ouvertures, face, dePres } from './modele.js';
 import { voisinesDePage } from './miseenpage.js';
+import { PLACES, motsCommuns } from './decote.js';
 
 /** Les données sont du texte : rien n'entre dans la page sans passer par ici. */
 export const h = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Un lien qui mène à la collection, hors de cette page. */
 export const SORTIR = '<svg class="sortir" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg>';
 
-/** visite : ce que la page sait de la personne qui la lit, en fonctions : vu(cle), parcours(), suite(), doigt(), petit(), accueil(), nuit(). */
+/** visite : ce que la page sait de la personne qui la lit, en fonctions : vu(cle), parcours(), suite(), doigt(), petit(), accueil(), nuit(), decote(cle), remis(). */
 export function creerFiches(modele, T, M, visite) {
   const { vu } = visite, maj = T.majuscule;
   const lang = (l) => { const c = LANGUES[l] || ''; return c && c !== reglages.lang ? ` lang="${c}"` : ''; };
@@ -26,8 +27,11 @@ export function creerFiches(modele, T, M, visite) {
   const langue = (c) => (c.l === 'Français' ? '' : ` <span class="langue">${h(T.langue(c.l))}</span>`);
   const lienCoupure = (c) => `<a href="#${h(c.f)}"${vu(c.f) ? ' class="vu"' : ''}><span${lang(c.l)}>${h(c.t)}</span>${langue(c)}${vu(c.f) ? `<span class="visuel"> (${T.dejaOuverte})</span>` : ''}</a>`;
   const marque = (t) => `<p class="marque"><svg aria-hidden="true"><use href="#ia"/></svg><span>${t}</span></p>`;
+  const motDecote = (cle) => (visite.decote(cle) ? T.boutons.retirer : T.boutons.decote), decoter = (cle) => `<button type="button" data-decote>${motDecote(cle)}</button>`;
   const plier = (titre, corps, plus = '') => `<details${plus}><summary>${titre}</summary><div class="note">${corps}</div></details>`;
   const puces = (l) => `<ul>${l.map((x) => `<li>${h(x)}</li>`).join('')}</ul>`;
+  const absolue = (x) => new URL(notice(x), document.baseURI).href;
+  const imprimee = (x) => `<p class="adresse">${h(absolue(x))}</p>`; // sur papier, un lien ne mène nulle part : la notice y est nommée par son adresse
   const mots = (l) => `<ul class="mots"${francais}>${l.map((x) => `<li>${h(x)}</li>`).join('')}</ul>`;
 
   /** Une petite règle : un trait par coupure, à sa place dans le trimestre. */
@@ -95,6 +99,7 @@ export function creerFiches(modele, T, M, visite) {
         html: `${titreArret(T.salle, ' class="visuel"')}
         <p class="chapo">${T.chapo(modele.coupures.length, modele.numeros.length, modele.periodiques.length)}</p>
         <p class="heure"><button type="button" data-heure></button></p>
+        ${modele.table.documents.length ? suite([{ cle: modele.table.id, quand: T.table.misDeCote(modele.table.documents.length), titre: T.table.nom }]) : ''}
         ${votreParcours()}
         <div class="registre">
           ${rayon(rayons.relie, relies.map((t) => ligne(`titre-${t.id}`, t.nom, T.coupures(t.coupures.length), T.etendue(t.volumes.length, t.volumes[0].an, t.volumes.at(-1).an))))}
@@ -173,7 +178,7 @@ export function creerFiches(modele, T, M, visite) {
         html: `<p class="date">${T.dateEntiere(c.date)}</p>
         ${titreArret(h(c.t), ` class="manchette"${lang(c.l)}`)}
         <dl class="fait"><dt>${T.journal}</dt><dd>${h(c.titre.nom)}</dd>${c.a.length ? `<dt>${T.signature}</dt><dd>${h(c.a.join(', '))}</dd>` : ''}<dt>${T.langueTitre}</dt><dd>${h(T.langue(c.l))}</dd>${c.p ? `<dt>${T.pageTitre(c.p.length)}</dt><dd>${T.liste(c.p.map(String))}</dd>` : ''}<dt>${T.rangement}</dt><dd>${e ? `<a href="#${e.tas.id}">${h(maj(e.tas.ou))}</a>` : `<a href="#${v.id}">${h(maj(T.periode(v)))}</a>, ${T.signetSur(c.rang + 1, v.coupures.length)}`}</dd></dl>
-        <p class="gestes">${sortir(notice(c), T.boutons.notice, 'lien')} <button type="button" class="voir">${T.voirDePres(f)}</button>${ouvertures(c).length > 1 ? ` <button type="button" class="voir" data-suite>${motSuite(c)}</button>` : ''}</p>
+        <p class="gestes">${sortir(notice(c), T.boutons.notice, 'lien')} <button type="button" class="voir">${T.voirDePres(f)}</button>${ouvertures(c).length > 1 ? ` <button type="button" class="voir" data-suite>${motSuite(c)}</button>` : ''} ${decoter(c.f)}</p>${imprimee(c)}
         <p class="note dessin">${e ? T.tableVrac : T.tableVolume(Boolean(logoDe(c.titre.journal, c.date.a)) && c.p?.[0] === 1, Boolean(c.p))}</p>
         ${c.m.map(([k, l, ht], i) => `<figure class="une">${image(morceau(c, k), l, ht, T.altCoupure(c.t))}<figcaption>${T.legende(c.p ? pageDe(c, k) : 0, i === c.m.length - 1)}</figcaption></figure>`).join('')}
         ${c.r ? `<div class="ia">${marque(T.resumeIA)}<p${c.rl ? ` lang="${c.rl}"` : ''}>${h(c.r)}</p>${c.rl ? `<p class="note">${T.resumeAutreLangue}</p>` : ''}</div>` : `<p class="note">${h(M.sansResume[c.f] || T.sansResume)}</p>`}
@@ -220,7 +225,7 @@ export function creerFiches(modele, T, M, visite) {
         <p>${x.n || jour ? `${maj(jour ? `${jour} ${date}` : date)}. ` : ''}${T.pages(x.p)}.</p>
         <figure class="une">${image(uneDe(x), P.l, P.h, T.altUne(f, P.du, T.numeroDit(x), x.n ? date : '', x.une), ` class="mini" style="--c:${x.u % LIEU.planche.colonnes};--r:${Math.floor(x.u / LIEU.planche.colonnes)}"`)}</figure>
         <p class="alaune"><span>${T.accroche(f)}</span> <b${francais}>${h(x.une)}</b></p>
-        <p class="gestes">${sortir(notice(x), T.boutons.numero, 'lien')} <button type="button" class="voir">${T.voirDePres(f)}</button></p>
+        <p class="gestes">${sortir(notice(x), T.boutons.numero, 'lien')} <button type="button" class="voir">${T.voirDePres(f)}</button> ${decoter(x.f)}</p>${imprimee(x)}
         <h3>${T.sommaire(x.toc.length)}</h3>
         ${marque(T.sommaireIA)}${T.sommaireLangue && `<p class="note">${T.sommaireLangue}</p>`}
         <div class="sommaire"${francais}>${x.toc.map((a) => `<details><summary><span${criard(a.t) ? ' class="capitales"' : ''}>${h(a.t)}<small>${h([pages(a.p), a.b, a.a].filter(Boolean).join(' · '))}</small></span></summary><div class="note"><p>${h(a.r)}</p></div></details>`).join('')}</div>
@@ -228,12 +233,52 @@ export function creerFiches(modele, T, M, visite) {
         <p class="note">${T.droitsNumero(f, Boolean(P.cachet), P.droits, droits(P.droits))}</p>`,
       };
     },
+
+    /** La table de lecture : la sienne, ou celle que donne un lien (t.venue), que l'on regarde sans la changer. */
+    table(t) {
+      const L = t.documents, C = motsCommuns(L), K = T.table, nom = t.venue ? K.nomVenue : K.nom, bouton = (quoi, mot) => ` <button type="button" data-table="${quoi}">${mot}</button>`;
+      if (!L.length) return { nom, html: `${titreArret(nom)}<p>${K.vide}</p>${visite.remis() ? `<p class="gestes">${bouton('reprendre', T.boutons.reprendre)}</p>` : ''}<p class="note">${K.memoire(PLACES)}</p>` };
+      const entree = ({ cle, type, objet: o }, i) => {
+        const numero = type === 'numero', titre = numero ? o.une : o.t, l = numero ? 'Français' : o.l, delai = i && t.parDate ? ecart(L[i - 1].objet.date, o.date) : null;
+        const [cleOu, ou] = numero ? [o.titre.id, o.titre.ou] : o.exemplaire ? [o.exemplaire.tas.id, o.exemplaire.tas.ou] : [o.volume.id, K.dansVolume(T.periode(o.volume))];
+        const [f, large, haut] = numero ? [uneDe(o), o.titre.l, o.titre.h] : [morceau(o, o.m[0][0]), o.m[0][1], o.m[0][2]];
+        const dit = numero ? T.altUne(face(o), o.titre.du, T.numeroDit(o), o.n ? T.dateLongue(o.date) : '', o.une) : T.altCoupure(o.t);
+        return `<li>${delai === null ? '' : `<p class="vide" style="--j:${delai}">${K.delai(delai)}</p>`}
+          <p class="date">${h((numero ? [o.n && maj([T.jourSemaine(o.date), T.dateLongue(o.date)].filter(Boolean).join(' ')), T.nomNumero(o)] : [T.dateEntiere(o.date), o.titre.nom]).filter(Boolean).join(', '))}</p>
+          <a href="#${h(cle)}"><b${lang(l)}>${h(titre)}</b></a>
+          <figure class="une">${image(f, large, haut, dit)}${!numero && o.m.length > 1 ? `<figcaption>${K.suite}</figcaption>` : ''}</figure>
+          <p class="ou"><a href="#${h(cleOu)}">${h(K.trouve(ou))}</a>${t.venue ? '' : ` <button type="button" data-decote="${h(cle)}" aria-label="${h(K.retirerDit(titre))}">${K.retirer}</button>`}</p>${imprimee(o)}</li>`;
+      };
+      return {
+        nom,
+        html: `${titreArret(nom)}
+        <p>${introTable(t)}</p>
+        ${C.length ? `<p class="note">${K.communs(`<span${francais}>${C.map(([mot, n]) => h(`${mot} (${n})`)).join(', ')}</span>`)}</p>` : ''}
+        <p class="gestes">${L.length > 1 ? bouton('ordre', motOrdre(t)) : ''}${bouton('copier', T.boutons.copier)}${t.venue ? bouton('adopter', T.boutons.adopter) : `${reglages.page ? bouton('lien', T.boutons.copierLien) : ''}${bouton('vider', T.boutons.vider)}`}</p>
+        <ol class="decotes">${L.map(entree).join('')}</ol>
+        ${t.venue ? '' : `<p class="note">${K.memoire(PLACES)}${reglages.page ? ` ${K.lien}` : ''}</p>`}`,
+      };
+    },
   };
+
+  /** Combien de documents, dans quel ordre, et de quelles années. */
+  function introTable({ documents: L, venue, parDate }) { return venue ? T.table.introVenue(L.length) : T.table.intro(L.length, parDate, L[0].objet.date.a, L.at(-1).objet.date.a); }
+  /** Ce que fait le bouton qui range la table : par date, ou dans l'ordre où les documents sont venus. */
+  function motOrdre(t) { return t.parDate ? (t.venue ? T.boutons.parLien : T.boutons.parTrouvaille) : T.boutons.parDate; }
+  /** Un document en deux lignes, pour qui ne sait pas d'où il vient : [titre, journal et date, langue du titre]. */
+  const nommer = ({ type, objet: o }) => (type === 'numero' ? [T.nomNumero(o), `${o.n ? `${T.dateLongue(o.date)}. ` : ''}${o.une}`]
+    : [o.t, `${o.titre.nom}, ${T.dateLongue(o.date)}${o.l === 'Français' ? '' : `, ${T.enLangue(o.l)}`}`, LANGUES[o.l] || '']);
+  /** La table, en texte : la liste que l'on emporte, avec l'adresse de chaque notice. */
+  function citations(t, lien) {
+    const K = T.table, dateDe = (o) => T.dateLongue(o.date);
+    const lignes = t.documents.map(({ type, objet: o }) => `${type === 'numero' ? K.citer(o.une, o.titre.nom, o.n ? T.numeroDit(o) : '', dateDe(o)) : K.citer(o.t, o.titre.nom, '', dateDe(o), o.p?.join(', '))}\n${absolue(o)}`);
+    return [K.titreCopie(lignes.length), ...lignes, ...(lien ? [K.ligneLien(lien)] : [])].map(T.espacer).join('\n\n');
+  }
 
   /** Où mène le bouton d'une coupure de plusieurs pages : à la suite, puis au début. */
   function motSuite(c) { const L = ouvertures(c), s = L[visite.suite() + 1]; return s ? T.suite(s.n) : T.retour(L[0].n); }
 
-  // ---------------------------------------------------------------- le cartel, quand la fiche est fermée : [titre, ce que c'est, ce que l'on peut faire]
+  // ---------------------------------------------------------------- le cartel, quand la fiche est fermée : [titre, ce que c'est, ce que l'on peut faire, langue du titre]
 
   const CARTELS = {
     salle: () => (visite.accueil() ? T.cartels.entree(modele.coupures.length, modele.numeros.length, visite.doigt(), visite.petit()) : null),
@@ -243,8 +288,13 @@ export function creerFiches(modele, T, M, visite) {
     coin: (K) => K.cartel,
     periodique: (P) => [P.cartel[0], P.cartel[1](P.numeros.length), P.cartel[2]],
     volume: (v) => [T.nomVolume(v), T.cartels.volume(v.coupures.length, visite.doigt()), ''],
-    coupure: (c) => [c.t, `${c.titre.nom}, ${T.dateLongue(c.date)}${c.l === 'Français' ? '' : `, ${T.enLangue(c.l)}`}.`, T.cartels.approcher('coupure', visite.doigt())],
+    coupure: (c) => [c.t, `${c.titre.nom}, ${T.dateLongue(c.date)}${c.l === 'Français' ? '' : `, ${T.enLangue(c.l)}`}.`, T.cartels.approcher('coupure', visite.doigt()), LANGUES[c.l] || ''],
     numero: (x) => [T.nomNumero(x), T.cartels.numero(x.n ? T.dateLongue(x.date) : '', x.p, x.toc.length), T.cartels.approcher(face(x), visite.doigt())],
+    table(t, { pres, vise }) {
+      const K = T.table, d = pres && t.documents.find((x) => x.cle === vise);
+      if (d) { const [titre, quoi, langueTitre] = nommer(d); return [titre, `${quoi}.`.replace(/([?!…])\.$/, '$1'), '', langueTitre]; }
+      return t.documents.length ? [t.venue ? K.nomVenue : K.nom, introTable(t), K.geste(visite.doigt())] : [K.nomVide, K.vide, ''];
+    },
   };
 
   // ---------------------------------------------------------------- la bulle du pointeur : [quoi, et encore]
@@ -259,6 +309,8 @@ export function creerFiches(modele, T, M, visite) {
     periodique: (o) => [o.nom, B.periodique(o.numeros.length, o.genre)],
     numero: (o) => [T.nomNumero(o), o.une],
     une: (o) => [T.voirDePres(face(o)), o.une || o.t],
+    table: (t) => [t.venue ? T.table.nomVenue : T.table.nom, t.documents.length ? T.table.misDeCote(t.documents.length) : T.table.rien],
+    depose: (o, d) => nommer(d.document),
     ouvrir: () => B.ouvrir,
     lumiere: () => [B.interrupteur, visite.nuit() ? B.versJour : B.versNuit],
     papier: (o) => M.papiers[o.quoi].bulle(o),
@@ -280,15 +332,22 @@ export function creerFiches(modele, T, M, visite) {
       return D.coupure(ou, ouvertures(o)[s].n, Boolean(s), voisinesDePage(o, s).length);
     },
     numero: (o) => D.numero(T.nomNumero(o), o.une, Boolean(o.avant), Boolean(o.apres)),
+    table(t, { pres, vise }) {
+      const phrase = (d) => nommer(d).slice(0, 2).join(', '), d = pres && t.documents.find((x) => x.cle === vise);
+      return d ? `${phrase(d)}.` : t.documents.length ? D.table(t.documents.map(phrase)) : D.tableVide;
+    },
   };
+  /** Ce que l'on peut faire, là où l'on est. */
+  const gestes = (e) => (e.type === 'table' ? (e.pres ? D.dePresTable : e.objet.documents.length ? D.aLaTable : '')
+    : e.pres ? D.dePres : e.type === 'volume' || dePres(e) ? D.enMain(dePres(e) ? face(e.objet) : '') : D.debout);
 
   return {
     fiche: (e) => VUES[e.type](e.objet),
-    cartel: (e) => CARTELS[e.type](e.objet),
+    cartel: (e) => CARTELS[e.type](e.objet, e),
     bulle: (c) => BULLES[c.type]?.(c.objet, c) || null,
-    dessin: (e) => `${DESSINS[e.type](e.objet)} ${e.pres ? D.dePres : e.type === 'volume' || dePres(e) ? D.enMain(dePres(e) ? face(e.objet) : '') : D.debout}`,
+    dessin: (e) => `${DESSINS[e.type](e.objet, e)} ${gestes(e)}`.trim(),
     /** Le titre de l'onglet du navigateur. */
     onglet: (e) => (e.type === 'coupure' ? e.objet.t : e.type === 'volume' ? T.nomVolume(e.objet) : e.type === 'numero' ? T.nomNumero(e.objet) : e.type === 'periodique' ? e.objet.nom : maj(VUES[e.type](e.objet).nom)),
-    motSuite,
+    motSuite, motDecote, motOrdre, nommer, citations,
   };
 }

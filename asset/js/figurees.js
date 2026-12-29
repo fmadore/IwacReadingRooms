@@ -100,3 +100,39 @@ export function pageEnVrac(x, L, H, c, image, ou = null, attendue = '') {
   bande(x, L, k, nom, dateLongue(c.date), c.p?.[0], tirage(Number(c.id) * 3 + 11));
   return P;
 }
+
+// ---------------------------------------------------------------- une coupure d'un volume relié, mise de côté
+
+const HAUT = 2.9, FEUILLES = [[14.8, 21], [21, 29.7], [29.7, 21], [29.7, 42]]; // le haut de la feuille dit d'où vient la coupure ; A5, A4 debout ou couché, A3
+/** Un volume relié ne se démembre pas : on en garde une copie, à sa taille, sur la plus petite feuille qui la contient. Rend la feuille et la place de la coupure, en centimètres.
+ *  Seulement le premier morceau d'une coupure qui en a plusieurs. */
+export function feuilleDe(c) {
+  const [, l, h] = c.m.find((q) => q[0] === 1), r = tirage(Number(c.id) * 17 + 5), [L, H] = FEUILLES.find(([a, b]) => l <= a - 2.4 && h <= b - HAUT - 1) || FEUILLES.at(-1), x = (L - l) / 2, y = Math.max(0, H - HAUT - 1 - h);
+  return { l: L, h: H, coupure: { x: x + (r() - 0.5) * Math.min(1.2, x * 0.5), y: HAUT + Math.min(1.4, y) * r(), l, h } };
+}
+/** Un volume relié ne s'aplatit pas sur la vitre : la page s'assombrit du côté de la reliure, à gauche pour une page impaire, à droite pour une paire. L'ombre tient dans la marge et ne touche pas la coupure. */
+function ombreReliure(x, L, H, k, page, P, F, r) {
+  if (!page) return;
+  const droite = page % 2 === 0, marge = droite ? F.l - P.x - P.l : P.x, large = Math.min(2.6, marge + 0.3) * k, bord = droite ? L : 0, sens = droite ? -1 : 1;
+  if (large < 0.6 * k) return;
+  // un peu plus large d'un bout à l'autre de la feuille, parce que le volume n'est jamais posé tout à fait droit
+  const g = x.createLinearGradient(bord, 0, bord + sens * large, ((r() - 0.5) * 0.9 * k * large) / H);
+  for (const [ou, a] of [[0, 0.46], [0.1, 0.3], [0.32, 0.12], [0.65, 0.03], [1, 0]]) g.addColorStop(ou, `rgba(44,40,38,${a})`);
+  x.fillStyle = g; x.fillRect(droite ? L - large - k : -9, -9, large + k + 9, H + 18);
+}
+
+/** La copie : la coupure numérisée sur du papier blanc, et au-dessus, écrits à la main d'après la notice, le journal, la date et la page. Mêmes arguments que pageEnVrac. */
+export function feuilleCopiee(x, L, H, c, image, ou = null, attendue = '') {
+  const F = feuilleDe(c), k = L / F.l, r = tirage(Number(c.id) * 7 + 3), P = F.coupure, vrai = { x: P.x * k, y: P.y * k, l: P.l * k, h: P.h * k };
+  x.fillStyle = ['#e8e5dc', '#eae7de', '#e5e1d7'][Math.floor(r() * 3)]; x.fillRect(-9, -9, L + 18, H + 18);
+  if (image) imprimer(x, image, vrai.x, vrai.y, vrai.l, vrai.h, ou); else if (attendue) annoncer(x, attendue, vrai, k);
+  // la feuille a été manipulée : les bords ne sont plus tout à fait blancs
+  for (const [a, b, d, e] of [[0, 0, 0, 1.6 * k], [0, H, 0, H - 1.8 * k], [L, 0, L - 1.5 * k, 0], [0, 0, 1.5 * k, 0]]) { const g = x.createLinearGradient(a, b, d, e); g.addColorStop(0, `rgba(96,84,66,${0.10 + 0.08 * r()})`); g.addColorStop(1, 'rgba(96,84,66,0)'); x.fillStyle = g; x.fillRect(-9, -9, L + 18, H + 18); }
+  ombreReliure(x, L, H, k, c.p?.[0], P, F, r);
+  crochets(x, vrai, k, r);
+  const T = (c.titre?.nom || c.j).replace('\'', '’').toUpperCase(), sous = `${dateLongue(c.date)}${c.p?.[0] ? `, p. ${c.p[0]}` : ''}`, large = (F.l - 2.2 - (c.m.length > 1 ? 1.8 : 0)) * k, a = Math.min(0.92 * k, large / longueur(T, 1)), b = Math.min(0.78 * k, large / longueur(sous, 1)), main = { trait: 0.135, penche: 0.12 };
+  x.strokeStyle = 'rgba(20,18,24,.94)';
+  tracer(x, T, 1.1 * k, 1.42 * k, a, r, main); tracer(x, sous, 1.1 * k, 2.52 * k, b, r, main);
+  if (c.m.length > 1) { const n = `1/${c.m.length}`, q = 0.92 * k; tracer(x, n, L - 1 * k - longueur(n, q), 1.42 * k, q, r, main); } // la première de plusieurs
+  return P;
+}

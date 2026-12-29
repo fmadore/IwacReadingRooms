@@ -76,11 +76,10 @@ export function nettoyer(im) {
   const { d, l, h } = im, C = papier(im), pli = new Uint8ClampedArray(256);
   for (let y = 0; y < h; y++) {
     const v = (y / h) * 2 - 1;
-    // la surface, le long d'une ligne, n'est plus qu'un polynôme en x
-    const P = C.map((c) => [c[0] + c[2] * v + c[5] * v * v + c[9] * v * v * v, c[1] + c[4] * v + c[8] * v * v, c[3] + c[7] * v, c[6]]);
-    for (let x = 0; x < l; x++) {
-      const u = (x / l) * 2 - 1, q = (y * l + x) * 4;
-      for (let k = 0; k < 3; k++) { const [a, b, c, e] = P[k]; d[q + k] = borner((d[q + k] / Math.max(40, a + u * (b + u * (c + u * e))) - 0.1) / 0.8) * 255; }
+    for (let k = 0; k < 3; k++) {
+      // la surface, le long d'une ligne, n'est plus qu'un polynôme en x
+      const c = C[k], c0 = c[0] + c[2] * v + c[5] * v * v + c[9] * v * v * v, c1 = c[1] + c[4] * v + c[8] * v * v, c2 = c[3] + c[7] * v, c3 = c[6];
+      for (let x = 0, q = y * l * 4 + k; x < l; x++, q += 4) { const u = (x / l) * 2 - 1; d[q] = borner((d[q] / Math.max(40, c0 + u * (c1 + u * (c2 + u * c3))) - 0.1) / 0.8) * 255; }
     }
   }
   raviver(im, 1.1, 0.4);
@@ -95,12 +94,15 @@ export function nettoyer(im) {
 export function redresser({ d, l: L0, h: H0 }, c, l, h) {
   const A = [], B = [], r = new Uint8ClampedArray(l * h * 4);
   [[0, 0], [l, 0], [l, h], [0, h]].forEach(([X, Y], i) => { const [x, y] = c[i]; A.push([X, Y, 1, 0, 0, 0, -x * X, -x * Y], [0, 0, 0, X, Y, 1, -y * X, -y * Y]); B.push([x], [y]); });
-  const m = resoudre(A, B).map((x) => x[0]), cubique = (t) => [((-0.5 * t + 1) * t - 0.5) * t, ((1.5 * t - 2.5) * t) * t + 1, ((-1.5 * t + 2) * t + 0.5) * t, ((0.5 * t - 0.5) * t) * t];
+  const m = resoudre(A, B).map((x) => x[0]), kx = new Float64Array(4), ky = new Float64Array(4), cx = new Int32Array(4), cy = new Int32Array(4); // les seize points autour de celui que l'on cherche : leur poids, et leur place
+  const cubique = (k, t) => { k[0] = ((-0.5 * t + 1) * t - 0.5) * t; k[1] = ((1.5 * t - 2.5) * t) * t + 1; k[2] = ((-1.5 * t + 2) * t + 0.5) * t; k[3] = ((0.5 * t - 0.5) * t) * t; };
   for (let Y = 0; Y < h; Y++) for (let X = 0; X < l; X++) {
-    const a = X + 0.5, b = Y + 0.5, w = m[6] * a + m[7] * b + 1, x = (m[0] * a + m[1] * b + m[2]) / w - 0.5, y = (m[3] * a + m[4] * b + m[5]) / w - 0.5, i = Math.floor(x), j = Math.floor(y), kx = cubique(x - i), ky = cubique(y - j), q = (Y * l + X) * 4;
+    const a = X + 0.5, b = Y + 0.5, w = m[6] * a + m[7] * b + 1, x = (m[0] * a + m[1] * b + m[2]) / w - 0.5, y = (m[3] * a + m[4] * b + m[5]) / w - 0.5, i = Math.floor(x), j = Math.floor(y), q = (Y * l + X) * 4;
+    cubique(kx, x - i); cubique(ky, y - j);
+    for (let n = 0; n < 4; n++) { cx[n] = borner(i - 1 + n, 0, L0 - 1) * 4; cy[n] = borner(j - 1 + n, 0, H0 - 1) * L0 * 4; }
     for (let k = 0; k < 3; k++) {
       let s = 0;
-      for (let n = 0; n < 4; n++) { const o = borner(j - 1 + n, 0, H0 - 1) * L0; let t = 0; for (let e = 0; e < 4; e++) t += kx[e] * d[(o + borner(i - 1 + e, 0, L0 - 1)) * 4 + k]; s += ky[n] * t; }
+      for (let n = 0; n < 4; n++) { const o = cy[n] + k; s += ky[n] * (kx[0] * d[o + cx[0]] + kx[1] * d[o + cx[1]] + kx[2] * d[o + cx[2]] + kx[3] * d[o + cx[3]]); }
       r[q + k] = s;
     }
     r[q + 3] = 255;

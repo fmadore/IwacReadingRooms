@@ -110,6 +110,9 @@ export default {
 
   /** Où se pose un document : le milieu du bord de la table, côté lecteur (centimètres). */
   poste: { x: 19, y: 76, z: -515 },
+  /** La place libre sur la table, comptée depuis ce point : là où l'on étale ce que l'on met de côté. x : entre les volumes empilés, à gauche, et le crayon ; fond : entre les volumes et le pied de la lampe, tant que l'on n'a pas dépassé devant ;
+   *  z : du mur au bord de la table. bout : où finit la table ; une pile peut y aller, posée sur le crayon (epais). */
+  plateau: { x: [-46, 67], fond: [-46, 47], devant: -15, z: [-41, 41], bout: 82, epais: 0.8 },
   /** Les meubles que l'on désigne d'un clic : [titre, z du fond, z de l'avant], à gauche de l'allée. */
   meubles: { x: -90, liste: [['titre-togo-presse', -92, -36], ['titre-lexpress', -228, -170], ['titre-le-point', -364, -304]] },
   interrupteur: { x: -6, y: 118, z: 288, r: 9 },

@@ -67,15 +67,17 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
         gl_FragColor = vec4( 0.0, 0.0, 0.0, q.x * q.y * uForce );
       }`,
   });
+  const mPlat = mOmbre.clone(); mPlat.vertexShader = 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }'; // la même, qui tourne avec ce qui la jette
   const ombres = [];
-  function ombre(x, z, lx, lz, flou, force, dx = 0, dz = 0, y = 0.05) {
-    const m = mOmbre.clone();
+  function faireOmbre(x, z, lx, lz, flou, force, dx = 0, dz = 0, y = 0.05, modele = mOmbre) {
+    const m = modele.clone();
     m.uniforms.uDemi.value.set(lx / 2, lz / 2); m.uniforms.uFlou.value = flou; m.uniforms.uForce.value = force;
     const o = new T.Mesh(new T.PlaneGeometry(lx + flou * 6, lz + flou * 6).rotateX(-Math.PI / 2), m);
     o.position.set(x + dx, y, z + dz); o.renderOrder = 1; o.userData.force = force;
-    ombres.push(o); pris.add(o);
     return o;
   }
+  /** L'ombre d'un document que l'on a en main : elle suit ses mouvements. */
+  function ombre(...a) { const o = faireOmbre(...a); ombres.push(o); pris.add(o); return o; }
 
   /** Les signets d'un document, et leur ombre. place(c) → { x, y, z, long, eventail, sol } */
   function signets(liste, place) {
@@ -92,7 +94,7 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
   }
   function vider() {
     pris.traverse((o) => { if (o.isMesh) jeter(o); });
-    pris.clear(); ombres.length = 0; pris.position.set(0, 0, 0);
+    pris.clear(); ombres.length = 0; pris.position.set(0, 0, 0); pris.rotation.set(0, 0, 0);
   }
   const pointsFerme = (v) => { const { T: E, H, D } = v; return [[-D / 2, E, -H / 2], [D / 2, E, -H / 2], [-D / 2, 0, H / 2 + 6.6], [D / 2, 0, H / 2 + 6.6]]; };
   /** cote : une seule des deux pages, 'g' ou 'd', quand l'image est trop étroite pour les deux. */
@@ -337,7 +339,8 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
   // ---------------------------------------------------------------- un numéro en vrac, plié à la page de sa coupure ; il ne s'ouvre que si elle a une suite
   /** Ce qu'il faut voir : la page, ou les deux s'il est ouvert, et le signet. */
   const pointsJournal = (ouvert, cote = '') => { const X = ouvert ? JOURNAL.l + 0.6 : JOURNAL.l / 2 + 0.5, Z = JOURNAL.h / 2, a = ouvert && cote === 'd' ? -1.6 : -X, b = ouvert && cote === 'g' ? 1.6 : X; return [[a, 1, -Z], [b, 1, -Z], [a, 0, Z + 3.4], [b, 0, Z + 3.4]]; };
-  function journal(e, c) {
+  /** depuis : sa place sur la table, s'il y était déjà { x, y, z, r }. */
+  function journal(e, c, depuis = null) {
     vider();
     const { l, h } = JOURNAL, r = tirage(Number(e.coupures[0].id)), k = [r(), r(), r(), r(), r(), r()], A = 18, B = 26;
     // un journal plié en deux puis rangé : la pliure fait ressort, le second pli traverse les pages, les coins se relèvent
@@ -393,12 +396,12 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
       const f = [o, o, 1];
       ombres.forEach((x, i) => { x.material.uniforms.uForce.value = x.userData.force * (f[i] ?? 1); });
     }
-    /** Il arrive plié. */
+    /** Il arrive plié : de la salle, on le pose ; de la table, on le rapproche. */
     function animer(t) {
       ouvrir(ouvert);
-      const d = 1 - (1 - t) ** 3;
-      pris.position.y = 11 * (1 - d); pris.position.z = 6 * (1 - d);
-      for (const x of ombres) { x.position.y = (x.userData.y ?? 0.05) - pris.position.y; x.material.uniforms.uForce.value *= d; }
+      const d = depuis ? doux(0, 1, t) : 1 - (1 - t) ** 3, D = depuis || { x: 0, y: 11, z: 6, r: 0 };
+      pris.position.x += D.x * (1 - d); pris.position.y = D.y * (1 - d) + (depuis ? 2.6 * Math.sin(Math.PI * d) : 0); pris.position.z = D.z * (1 - d); pris.rotation.y = D.r * (1 - d);
+      for (const x of ombres) { x.position.y = (x.userData.y ?? 0.05) - pris.position.y; if (!depuis) x.material.uniforms.uForce.value *= d; }
     }
     /** La coupure que l'on regarde, depuis le milieu de la table : la page pliée, ou sa suite. */
     const lieu = (o) => (o ? { x: sc * milieu, z: S_.y0 - h / 2, l: S_.x1 - S_.x0 } : { x: P.x + P.l / 2 - l / 2, z: P.y - h / 2, l: P.l });
@@ -421,7 +424,7 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
   const JEU = 2.9; // entre le numéro du milieu et les piles
   /** Personne n'aligne une pile à la règle : chaque numéro y a son écart. */
   const ecartDe = (n) => { const q = (k) => alea(Number(n.id) * k) - 0.5; return { x: q(3.1) * 1.3, z: q(4.7) * 1.3, r: q(2.3) * 0.06 }; };
-  const glace = (n) => !!n.titre.glace, epais = (n) => (glace(n) ? n.p * 0.0094 : 0.3), pile = (n) => epais(n) + SOL;
+  const glace = (n) => !!n.titre.glace, epais = (n) => (n.feuille ? 0.02 : glace(n) ? n.p * 0.0094 : 0.3), pile = (n) => epais(n) + SOL;
   const pointsNumero = (n) => { const X = n.titre.l / 2 + 1, Z = n.titre.h / 2 + 1; return [[-X, 0, -Z - 1.4], [X, 0, -Z - 1.4], [-X, 0, Z], [X, 0, Z]]; };
 
   /** Une une en petit, découpée dans la planche que la salle a déjà : elle attend l'image nette. */
@@ -443,32 +446,37 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
     return t;
   }
 
-  /** Un numéro fermé et son carton bleu : { n, g, leve, placer }. Un journal garde le pli du carton où il attendait ; un magazine, celui de son dos. */
-  function fascicule(n) {
-    const { l, h } = n.titre, G = glace(n), e = epais(n), q = [1, 2, 3, 4, 5].map((k) => alea(Number(n.id) * 1.7 + k * 11.3)), B = 26;
+  /** Un document fermé, et son signet bleu : { n, g, leve, placer }. Un journal garde le pli du carton où il attendait ; un magazine, celui de son dos ; une feuille volante n'a que ses coins.
+   *  n : un numéro, ou ce qui se pose comme lui { id, titre : { l, h }, toile : sa face, déjà dessinée ; signet : d'où sort le sien ; feuille }. dans : ce qui le reçoit. */
+  function fascicule(n, dans = pris) {
+    const { l, h } = n.titre, G = glace(n), seule = !!n.feuille, e = epais(n), q = [1, 2, 3, 4, 5].map((k) => alea(Number(n.id) * 1.7 + k * 11.3)), B = 26;
     // un magazine a un dos collé, un pli où il s'ouvre, et du poids ; un journal de huit pages est presque plat, et souple
     const US = G ? [0, 0.006, 0.014, 0.026, 0.034, 0.04, 0.046, 0.054, 0.07, 0.11, 0.17, 0.25, 0.35, 0.46, 0.57, 0.68, 0.78, 0.87, 0.94, 1] : Array.from({ length: 19 }, (_, i) => i / 18), A = US.length - 1;
     const coin = (a, b) => Math.max(0, (a - 0.6) / 0.4) ** 2 * Math.max(0, (b - 0.64) / 0.36) ** 2;
     const haut = (x, z) => {
       const u = x / l + 0.5, v = z / h + 0.5; // depuis le dos, depuis la tête
+      if (seule) return SOL + e + 0.04 + 0.03 * Math.sin(u * 4 + q[0] * 6) * Math.sin(v * 4 + q[1] * 6) + (0.15 + 0.7 * q[2]) * coin(u, v) + 0.6 * q[3] * coin(u, 1 - v) + 0.45 * q[4] * coin(1 - u, v);
       return SOL + e + (G ? 0.17 * Math.sin(Math.PI * u ** 0.8) - 0.3 * Math.exp(-u * 70) - 0.075 * Math.exp(-(((u - 0.04) / 0.009) ** 2)) + (0.16 + 0.4 * q[0]) * u ** 3 + (0.3 + 0.9 * q[1]) * coin(u, v) + 0.7 * q[2] * coin(u, 1 - v)
         : 0.10 + 0.34 * Math.exp(-(((v - 0.5) * h / 1.7) ** 2)) * (0.55 + 0.45 * u) + 0.11 * Math.sin(u * 5 + q[0] * 6) * Math.sin(v * 5 + q[1] * 6) + (0.08 + 0.3 * q[2]) * u ** 3 + (0.6 + 1.3 * q[3]) * coin(u, v) + 1.1 * q[4] * coin(u, 1 - v));
     };
-    const [c, x] = petite(n), P = [], N_ = [], U = [], C = [], I = [], d = 0.05, F = (a, k) => new T.BufferAttribute(new Float32Array(a), k), g = new T.BufferGeometry();
+    const [c, x] = n.toile || petite(n), P = [], N_ = [], U = [], C = [], I = [], d = 0.05, F = (a, k) => new T.BufferAttribute(new Float32Array(a), k), g = new T.BufferGeometry();
     for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) {
       const X = (US[i] - 0.5) * l, Z = (j / B - 0.5) * h, a = (haut(X + d, Z) - haut(X - d, Z)) / (2 * d), b = (haut(X, Z + d) - haut(X, Z - d)) / (2 * d), k = 1 / Math.hypot(a, 1, b), o = Math.sqrt((1 - (G ? 0.16 : 0.10) * Math.exp(-US[i] * l * 1.6)) / 4.2);
       P.push(X, haut(X, Z), Z); N_.push(-a * k, k, -b * k); U.push(US[i], 1 - j / B); C.push(o, o, o, 0);
       if (i < A && j < B) { const m = i * (B + 1) + j; I.push(m, m + 1, m + B + 2, m, m + B + 2, m + B + 1); }
     }
     g.setAttribute('position', F(P, 3)); g.setAttribute('normal', F(N_, 3)); g.setAttribute('uv', F(U, 2)); g.setAttribute('teinte', F(C, 4)); g.setIndex(I);
-    // les trois tranches où l'on voit les feuilles, puis le dos, de la couleur du bord de la une
-    const tr = new Forme(), dos = new Forme(), bord = x.getImageData(1, 0, 1, c.height).data, ton = [0, 1, 2].map((k) => { let t = 0; for (let i = k; i < bord.length; i += 4) t += (bord[i] / 255) ** 2.2; return (t / c.height) * 1.5; });
-    const mur = (f, a, b, n_, u) => { const p = ([X, Z], y) => ({ p: [X, y, Z], n: n_, uv: [u ? Z : X, y] }); f.face([p(a, SOL), p(b, SOL), p(b, haut(...b)), p(a, haut(...a))], f === dos ? (G ? ton : BLANC) : CREME); };
-    for (let j = 0; j < B; j++) { const z0 = (j / B - 0.5) * h, z1 = ((j + 1) / B - 0.5) * h; mur(tr, [l / 2, z1], [l / 2, z0], [0.97, 0.24, 0], true); mur(dos, [-l / 2, z0], [-l / 2, z1], [-0.97, 0.24, 0], true); }
-    for (let i = 0; i < A; i++) { const x0 = (US[i] - 0.5) * l, x1 = (US[i + 1] - 0.5) * l; mur(tr, [x0, h / 2], [x1, h / 2], [0, 0.24, 0.97], false); mur(tr, [x1, -h / 2], [x0, -h / 2], [0, 0.24, -0.97], false); }
-    const r = new T.Group(), dessus = new T.Mesh(g, jetable(imprime(texture(c), l, h, {}, G ? GLACE : FEUILLE))), X = l / 2, Z = h / 2;
-    r.add(dessus, new T.Mesh(tr.finir(), M.tranche), new T.Mesh(dos.finir(), M.papier));
-    if (!G) {
+    const r = new T.Group(), dessus = new T.Mesh(g, jetable(imprime(texture(c), l, h, {}, G ? GLACE : FEUILLE)));
+    r.add(dessus);
+    if (!seule) {
+      // les trois tranches où l'on voit les feuilles, puis le dos, de la couleur du bord de la une
+      const tr = new Forme(), dos = new Forme(), bord = x.getImageData(1, 0, 1, c.height).data, ton = [0, 1, 2].map((k) => { let t = 0; for (let i = k; i < bord.length; i += 4) t += (bord[i] / 255) ** 2.2; return (t / c.height) * 1.5; });
+      const mur = (f, a, b, n_, u) => { const p = ([X, Z], y) => ({ p: [X, y, Z], n: n_, uv: [u ? Z : X, y] }); f.face([p(a, SOL), p(b, SOL), p(b, haut(...b)), p(a, haut(...a))], f === dos ? (G ? ton : BLANC) : CREME); };
+      for (let j = 0; j < B; j++) { const z0 = (j / B - 0.5) * h, z1 = ((j + 1) / B - 0.5) * h; mur(tr, [l / 2, z1], [l / 2, z0], [0.97, 0.24, 0], true); mur(dos, [-l / 2, z0], [-l / 2, z1], [-0.97, 0.24, 0], true); }
+      for (let i = 0; i < A; i++) { const x0 = (US[i] - 0.5) * l, x1 = (US[i + 1] - 0.5) * l; mur(tr, [x0, h / 2], [x1, h / 2], [0, 0.24, 0.97], false); mur(tr, [x1, -h / 2], [x0, -h / 2], [0, 0.24, -0.97], false); }
+      r.add(new T.Mesh(tr.finir(), M.tranche), new T.Mesh(dos.finir(), M.papier));
+    }
+    if (!seule && !G) {
       // la feuille du dedans dépasse un peu, à droite et en bas
       const f = new Forme(), dx = 0.1 + 0.16 * q[1], dz = 0.05 + 0.17 * q[4], y = (x, z) => Math.max(SOL + 0.05, haut(Math.min(x, l / 2), Math.min(z, h / 2)) - 0.07 - 0.25 * q[3] * coin(x / l + 0.5, z / h + 0.5));
       const p = (x, z) => ({ p: [x, y(x, z), z], n: [0, 1, 0], uv: [x, z] }), ligne = (k, a, b, m) => Array.from({ length: m + 1 }, (_, i) => a + ((b - a) * i) / m);
@@ -477,17 +485,20 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
       for (let i = 0; i < 16; i++) f.face([p(xs[i], h / 2 + dz), p(xs[i + 1], h / 2 + dz), p(xs[i + 1], h / 2 - 0.3), p(xs[i], h / 2 - 0.3)], [0.9, 0.89, 0.87]);
       r.add(new T.Mesh(f.finir(), M.papier));
     }
-    const om = [ombre(0, 0, 2 * X, 2 * Z, 2.6, 0.5), ombre(0, 0, 2 * X, 2 * Z, 4, 0.3)]; // redessinées selon la hauteur
-    const sg = S.faire([feuillet(n)], () => signetDe(n, 0, 0)); jetable(sg.ombre.material);
-    r.add(...om, sg.groupe); pris.add(r);
-    // tasse : à quel point ce qui est posé dessus l'aplatit
+    // deux ombres sur la table, redessinées selon la hauteur ; une troisième, au plus près, sur les documents qu'il recouvre
+    const om = [[2.6, 0.5], [4, 0.3]].map(([flou, force]) => faireOmbre(0, 0, l, h, flou, force, 0, 0, 0.05, mPlat)), contact = dans === pris ? null : faireOmbre(0, 0, l, h, 0.9, 0.62, 0, 0, 0, mPlat);
+    const sortie = n.signet || signetDe, sg = seule ? null : S.faire([feuillet(n)], () => sortie(n, 0, 0));
+    if (sg) { jetable(sg.ombre.material); r.add(sg.groupe); }
+    r.add(...om, ...(contact ? [contact] : [])); dans.add(r);
+    // tasse : à quel point ce qui est posé dessus l'aplatit ; vol : de combien il est en l'air, le temps d'un trajet
     const o = { n, g: r, dessus, x: 0, y: 0, z: 0, leve: 0, tasse: 0, force: 1,
-      placer(x_ = o.x, y = o.y, z = o.z, tour = o.tour || 0, force = o.force, tasse = o.tasse) {
+      placer(x_ = o.x, y = o.y, z = o.z, tour = o.tour || 0, force = o.force, tasse = o.tasse, vol = 0) {
         Object.assign(o, { x: x_, y, z, tour, force, tasse });
-        const Y = y + 0.8 * o.leve;
-        r.position.set(x_, Y, z); r.rotation.y = tour; r.scale.y = 1 - 0.3 * tasse;
-        sg.placer(0, signetDe(n, 0, -Y / r.scale.y)); sg.ombre.material.uniforms.uForce.value = force;
-        om.forEach((m, i) => { m.position.set(0, 0.05 - Y, 0.15 + 0.25 * i + Y * 0.3); m.material.uniforms.uFlou.value = Math.min(i ? 4 : 2.6, (i ? 1.5 : 0.4) + Y * 0.42); m.material.uniforms.uForce.value = (force * m.userData.force) / (1 + Y * 0.12); });
+        const plat = (r.scale.y = 1 - 0.3 * tasse), Y = y + 0.8 * o.leve + vol + 0.07 * (1 - plat); // aplati, il reste au-dessus des ombres de la table
+        r.position.set(x_, Y, z); r.rotation.y = tour;
+        if (sg) { sg.placer(0, sortie(n, 0, -Y / plat)); sg.ombre.material.uniforms.uForce.value = force; }
+        om.forEach((m, i) => { m.position.set(0, (0.05 - Y) / plat, 0.15 + 0.25 * i + Y * 0.3); m.material.uniforms.uFlou.value = Math.min(i ? 4 : 2.6, (i ? 1.5 : 0.4) + Y * 0.42); m.material.uniforms.uForce.value = (force * m.userData.force) / (1 + Y * 0.12); });
+        if (contact) { const q = contact.material.uniforms; contact.position.y = 0.015 + (y - Y) / plat; /* toujours sous la feuille, si aplatie soit-elle */ q.uFlou.value = 0.45 + 0.45 * o.leve; q.uForce.value = contact.userData.force * force * Math.min(1, Math.max(0, y - 0.1) / 0.2) * Math.max(0, 1 - vol); }
       },
       /** L'image nette, dès qu'elle est là. */
       nettete(fini = () => {}) {
@@ -517,8 +528,8 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
     return { g, om, x, sg };
   }
 
-  /** de : le rang du numéro que l'on quitte, quand on passe à son voisin ; null quand on vient de la salle. */
-  function numero(n, de = null) {
+  /** de : le rang du numéro que l'on quitte, quand on passe à son voisin ; null quand on vient de la salle. depuis : sa place sur la table, s'il y était déjà { x, y, z, r }. */
+  function numero(n, de = null, depuis = null) {
     vider();
     const L = n.titre.numeros, E = n.titre.l + JEU, a = de ?? n.rang, b = n.rang, bas = Math.max(0, Math.min(a, b) - 1), haut = Math.min(L.length - 1, Math.max(a, b) + 1), somme = (l) => l.reduce((s, x) => s + pile(x), 0);
     const lieu = (i, c) => { const ec = ecartDe(L[i]); return i === c ? { x: 0, y: 0, z: 0, r: ec.r * 0.2 } : { x: (i < c ? -E : E) + ec.x, y: somme(i < c ? L.slice(0, i) : L.slice(i + 1)), z: ec.z, r: ec.r }; };
@@ -531,7 +542,7 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
       if (de === null) {
         // il arrive du côté du lecteur ; les deux piles se rapprochent
         const k = 1 - (1 - part(t, 0, 0.72)) ** 3, w = 1 - (1 - part(t, 0.22, 1)) ** 3;
-        for (const p of pieces) { const { x, y, z, r } = p.arr; if (p === ici) p.placer(5 * (1 - k), 9 * (1 - k), 58 * (1 - k), r + 0.10 * (1 - k), k); else p.placer(x + Math.sign(x) * 26 * (1 - w), y, z, r, w); p.g.visible = p === ici || w > 0; }
+        for (const p of pieces) { const { x, y, z, r } = p.arr; if (p === ici && depuis) { const v = 1 - doux(0, 0.72, t); p.placer(depuis.x * v, depuis.y * v, depuis.z * v, r + (depuis.r - r) * v, 1, 0, 3 * Math.sin(Math.PI * v)); } else if (p === ici) p.placer(5 * (1 - k), 9 * (1 - k), 58 * (1 - k), r + 0.10 * (1 - k), k); else p.placer(x + Math.sign(x) * 26 * (1 - w), y, z, r, w); p.g.visible = p === ici || w > 0; }
         for (const f of fonds) { f.g.position.x = f.x + Math.sign(f.x) * 26 * (1 - w); f.g.visible = w > 0; f.om.material.uniforms.uForce.value = f.om.userData.force * w; f.sg.ombre.material.uniforms.uForce.value = w; }
         return;
       }
@@ -548,8 +559,8 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
 
   // une petite maille par matière : de quoi préparer leurs programmes avant que l'on ouvre un premier volume
   const amorce = new T.Group(), g0 = teindre(new T.PlaneGeometry(1, 1));
-  for (const m of [M.toile, mTexte, imprime(img.papier, 1, 1), mOmbre]) amorce.add(new T.Mesh(g0, m));
+  for (const m of [M.toile, mTexte, imprime(img.papier, 1, 1), mOmbre, mPlat]) amorce.add(new T.Mesh(g0, m));
   const gi = g0.clone(); gi.setAttribute('etat', new T.BufferAttribute(new Float32Array(4), 1)); amorce.add(new T.Mesh(gi, bleu), new T.Mesh(g0, S.mOmbre));
 
-  return { groupe, amorce, pris, ombres, matieres: [...Object.values(M), bleu], vider, volumeFerme, volumeOuvert, feuilleter, journal, numero, pointsFerme, pointsOuvert, pointsPage, pointsJournal, pointsNumero, bleu };
+  return { groupe, amorce, pris, ombres, fascicule, jeter, matieres: [...Object.values(M), bleu], vider, volumeFerme, volumeOuvert, feuilleter, journal, numero, pointsFerme, pointsOuvert, pointsPage, pointsJournal, pointsNumero, bleu };
 }

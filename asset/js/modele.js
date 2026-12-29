@@ -63,8 +63,8 @@ export const coteDe = (n) => (n && n % 2 === 0 ? 'g' : 'd');
 export const COUPURES = 'img/coupures.webp';
 /** Où il s'y trouve : [x, y, largeur, hauteur], en pixels. */
 export const vignette = ({ m: [[, l, h, x, y]] }) => [x, y, Math.round(l * 14), Math.round(h * 14)];
-/** Ce qui se regarde de près une fois sur la table : la une d'un numéro complet, et toute coupure. */
-export const dePres = (e) => e.type === 'numero' || e.type === 'coupure';
+/** Ce qui se regarde de près une fois sur la table : la une d'un numéro complet, toute coupure, et ce que l'on a mis de côté. */
+export const dePres = (e) => e.type === 'numero' || e.type === 'coupure' || (e.type === 'table' && e.objet.documents.length > 0);
 /** Une coupure de plusieurs pages se regarde en plusieurs fois : [{ n : la page, m : ses morceaux }]. Un volume ouvert en montre deux à la fois ;
  *  un journal plié n'en montre qu'une, puis s'ouvre à la suite. */
 export function ouvertures(c) {
@@ -165,7 +165,11 @@ export function construire(lieu, mots, { coupures, numeros, piles, resumes = {} 
   for (const n of numeros) if (!n.titre) throw new Error(`Périodique sans place dans la salle : ${n.j}`);
 
   const coins = lieu.coins.map((q) => { const K = { ...q, ...mots.coins[q.id] }; cles.set(K.id, { type: 'coin', objet: K }); return K; });
-  return { titres, tas, periodiques, coins, coupures, numeros, cles };
+  // la table de lecture : ce que l'on y a mis de côté, dans l'ordre où on l'y voit (decote.js)
+  const table = { id: 'table', trouves: [], documents: [], parDate: false };
+  if (cles.has('table') || cles.has('salle')) throw new Error('« salle » et « table » sont des adresses de la page : aucun endroit de la salle ne peut les prendre.');
+  cles.set(table.id, { type: 'table', objet: table });
+  return { titres, tas, periodiques, coins, table, coupures, numeros, cles };
 }
 
 // ---------------------------------------------------------------- noms, tels que la salle les écrit

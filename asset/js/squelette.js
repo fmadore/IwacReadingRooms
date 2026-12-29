@@ -14,30 +14,29 @@ export const squelette = (T, M) => `
   ${reglages.embedded ? '' : `<a class="site" href="${h(reglages.home)}" aria-label="${T.noms.site}" title="${T.noms.site}">${trait('M20 12H4M10.5 5.5 4 12l6.5 6.5')}</a>`}
   <h1${reglages.embedded ? ' class="visuel"' : ''}><a href="#salle">${T.nomPage}</a></h1>
   <p class="lieu">${h(M.lieu)}</p>
-  <p class="choix"><button type="button" id="heure" data-heure hidden></button><button type="button" id="son" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plein" d="M3.5 9.2v5.6h3.6l5 4V5.2l-5 4z"/><path class="coupe" d="m16 9.2 5.6 5.6m0-5.6-5.6 5.6"/><path class="onde" d="M15.6 9a4.3 4.3 0 0 1 0 6m2.7-8.7a8.1 8.1 0 0 1 0 11.4"/></svg>${T.boutons.son}</button><button type="button" id="volet" aria-controls="fiche" aria-expanded="false" hidden>${T.boutons.liste}</button><button type="button" id="bascule">${T.boutons.sans3d}</button>${reglages.embedded ? `<a id="agrandir" href="${h(reglages.page)}" target="_top">${T.boutons.agrandir}</a>` : ''}</p>
+  <p class="choix"><a id="tablee" href="#table" hidden><span><span class="long">${T.table.compteur[0]}</span><span class="court">${T.table.compteur[1]}</span><b id="tablee-n"></b></span></a><button type="button" id="heure" data-heure hidden></button><button type="button" id="son" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plein" d="M3.5 9.2v5.6h3.6l5 4V5.2l-5 4z"/><path class="coupe" d="m16 9.2 5.6 5.6m0-5.6-5.6 5.6"/><path class="onde" d="M15.6 9a4.3 4.3 0 0 1 0 6m2.7-8.7a8.1 8.1 0 0 1 0 11.4"/></svg><span class="mot">${T.boutons.son}</span></button><button type="button" id="volet" aria-controls="fiche" aria-expanded="false" hidden>${T.boutons.liste}</button><button type="button" id="bascule">${T.boutons.sans3d}</button>${reglages.embedded ? `<a id="agrandir" href="${h(reglages.page)}" target="_top">${T.boutons.agrandir}</a>` : ''}</p>
 </header>
 <div class="corps">
+<p class="visuel" id="annonce" role="status"></p>
+<p class="astuce" id="astuce" aria-hidden="true" hidden></p>
 <section class="salle" aria-label="${T.noms.salle}">
   <div class="apercu"></div>
   <canvas id="dessin" role="application" tabindex="0" aria-label="${T.noms.dessin}"></canvas>
   <p class="attente" id="attente" role="status"><span>${T.attente}</span> <span id="attente-compte" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="jauge"></i></span></p>
   <i class="mire" id="mire" aria-hidden="true" hidden></i>
   <p class="bulle" id="bulle" aria-hidden="true" hidden></p>
-  <p class="astuce" id="astuce" role="status" hidden></p>
-  <p class="visuel" id="annonce" role="status"></p>
   <div class="bas" id="bas" hidden>
     <div class="cartel" id="cartel">
       <h2 id="cartel-titre" tabindex="-1"></h2>
       <p id="cartel-texte"></p>
       <p id="cartel-note" hidden>${T.premiereCoupure}</p>
       <p id="cartel-geste"></p>
-      <p class="actes"><button type="button" id="lire"></button> <button type="button" id="suite" data-suite hidden></button> <a class="lien" id="cartel-lien"${reglages.embedded ? ' target="_blank" rel="noopener"' : ''} hidden></a></p>
+      <p class="actes"><button type="button" id="lire"></button> <button type="button" id="decote-cartel" data-decote hidden></button> <button type="button" id="ordre" data-table="ordre" hidden></button> <button type="button" id="suite" data-suite hidden></button> <a class="lien" id="cartel-lien"${reglages.embedded ? ' target="_blank" rel="noopener"' : ''} hidden></a></p>
     </div>
     <div class="pas" id="pas" role="group" aria-label="${T.noms.deplacer}">${PAS.map(([nom, d]) => `<button type="button" data-pas="${nom}" aria-label="${T.noms[nom]}">${trait(d)}</button>`).join('')}</div>
     <div class="commandes" id="commandes" hidden>
-      <button type="button" id="reculer"></button>
-      <button type="button" id="suite-pres" data-suite hidden></button>
-      <span class="paire"><button type="button" id="precedent"></button><button type="button" id="suivant"></button></span>
+      <span class="gauche"><button type="button" id="reculer"></button> <button type="button" id="suite-pres" data-suite hidden></button> <button type="button" id="ouvrir" hidden></button> <button type="button" id="decote" data-decote hidden></button></span>
+      <span class="paire" id="paire"><button type="button" id="precedent"></button><button type="button" id="suivant"></button></span>
     </div>
   </div>
 </section>

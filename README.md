@@ -11,6 +11,7 @@ The first room is in Togo. It holds 329 press clippings and 21 complete issues o
 ## What it adds to a site
 
 - **A page for each room.** It fills the window. Readers walk with the mouse, a finger or the keyboard, by day or in the evening, and every document has an address they can share.
+- **A table to set documents aside.** Readers leave up to eight documents on the reading table while they look for others, then compare them side by side, sort them by date, or take the list away with the address of each record. The browser remembers the table; its link shows it to someone else. Printed from *Without 3D*, it is a file ready for a class: each document with its image and the address of its record.
 - **A page block, *IWAC Reading Room*.** It shows a picture of the room and two ways in: the room, which opens inside the page (on its own page from a phone), and the list.
 - **The same visit as a list.** Everything in the room can be read without 3D: with a screen reader, on a slow connection, or on a machine that cannot draw it.
 
@@ -37,6 +38,7 @@ A room also has an address of its own, whether or not a page shows it:
 | In English | `/s/{site}/reading-room/togo` |
 | In French | `/s/{site}/salle-de-lecture/togo` |
 | One document | add `#iwac-article-0012394`, the identifier in its record |
+| Several, side by side on the table | add `#table=iwac-article-0012394,iwac-issue-0001494`, eight at most |
 | The list, without 3D | add `?list=1` |
 
 With [IWAC-SEO](https://github.com/fmadore/IWAC-SEO), these addresses lose their `/s/` like all the others, and links to records use the identifier.
@@ -62,7 +64,7 @@ The clippings, covers and mastheads belong to their publishers and authors. Each
 
 ## Privacy
 
-No cookie and no tracker. The browser keeps two things, on the reader's own machine: the documents opened in each room, which the room's list offers to clear, and whether the reader prefers the list. The only server it calls, apart from the site's own, is islam.zmo.de.
+No cookie and no tracker. The browser keeps three things, on the reader's own machine: the documents opened in each room, which the room's list offers to clear; the documents set aside on its table; and whether the reader prefers the list. The only server it calls, apart from the site's own, is islam.zmo.de.
 
 ## Development
 

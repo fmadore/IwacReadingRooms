@@ -26,7 +26,7 @@ export async function mettreAuNet(blob, recette, retourne = false) {
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope) {
-  globalThis.onmessage = async ({ data: { n, blob, recette, retourne } }) => {
-    try { const image = await mettreAuNet(blob, recette, retourne); globalThis.postMessage({ n, image }, [image]); } catch (e) { globalThis.postMessage({ n, erreur: String(e?.message || e) }); }
+  globalThis.onmessage = async ({ data }) => {
+    try { const image = await mettreAuNet(...data); globalThis.postMessage({ image }, [image]); } catch (e) { globalThis.postMessage({ erreur: String(e?.message || e) }); }
   };
 }

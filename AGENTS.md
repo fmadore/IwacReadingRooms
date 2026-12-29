@@ -88,7 +88,7 @@ only test in which Omeka itself decides whether a visitor may see a page.
 ## The engine
 
 **`app.js` never imports three.js, even through another file.** The list must work without it. On the list's side:
-`modele`, `lieu`, `adresses`, `images`, `net`, `net-ouvrier`, `miseenpage`, `fiches`, `squelette`, `textes/*`. On the
+`modele`, `lieu`, `adresses`, `images`, `net`, `net-ouvrier`, `miseenpage`, `fiches`, `decote`, `squelette`, `textes/*`. On the
 drawing's side, loaded by `import('./scene.js')`: all the others.
 
 **The engine names no room and no newspaper.** A test reads its sources for them. What is particular to a room goes in
@@ -110,15 +110,28 @@ The code and its comments are in French. The words that matter:
 | `fiche` | the side panel; without the drawing, the whole page |
 | `poste` | where a document is laid to be read: the edge of the table |
 | `pres`, `dePres` | a document seen close up |
+| `decote`, `mettre de côté` | setting a document aside; `table` is both the stop and what lies on it |
+| `venue` | a table received through a link: shown, never changed |
+| `deposes`, `etaler`, `empiler` | the documents lying on the table; spread out, or in a pile beside the one in hand |
+| `plateau` | the free part of the table |
 | `vrais`, `figurees`, `hachures` | what comes from the collection as it is; the pages drawn around it; the hatching |
 | `net`, `mettre au net` | cleaning an image: even paper, dark ink, a straight cover |
 | `ambiance`, `jour`, `nuit` | the light: day, evening |
 
+- **What is set aside has one owner, `decote.js`.** The counter, the list and the drawing all read
+  `modele.table.documents`, in the order shown. The address names them (`#table=a,b`), so copying it shares the table; a
+  shared table never touches the reader's own.
+- **On the table, a loose newspaper or an issue is the thing itself; a clipping from a volume is a photocopy**
+  (`feuilleDe` in `figurees.js`), because the volume goes back to its shelf. `etalage.js` decides where each one lies: only
+  numbers, tested without a browser. It never hides a document's name and date.
 - **An image comes from the collection when a document is opened.** `images.js` asks Omeka for its "large" file, then
   the IIIF service for a finer one when the reader looks closely; if the first fails, the second takes its place. A worker
-  (`net-ouvrier.js`) cleans it. While it is on its way, the page says so in blue between its brackets; if it does not
-  come, the page says that too. Ask IIIF for `!1600,1600` (at most this size): a fixed width answers 400 when the
-  original is narrower.
+  (`net-ouvrier.js`) cleans it: one image at a time each, three workers at most, the last request first, but never a finer
+  image before one that is still missing. The list asks for its finer images one after the other: the site makes them on
+  demand. While an image is on its way, the page says so in blue between its brackets; if it does not come, the page says
+  that too. Ask IIIF for `!1600,1600` (at most this size): a fixed width answers 400 when the original is narrower.
+- **On paper, only the list remains** (`@media print` in `room.css`): no drawing, no button, and `.adresse` names each
+  record, since a link leads nowhere there. A new control in the list needs a place in that rule.
 - **A script that asks islam.zmo.de for many images or records does it one request at a time.** The site closes the
   connection on a client in a hurry. `tools/make_sources.py` shows how.
 - **Every material needs its own `customProgramCacheKey`.** Without one, three.js gives two materials the same
@@ -126,7 +139,8 @@ The code and its comments are in French. The words that matter:
 - **Brightness is set stop by stop**, in `ambiances` in the room's `definition.js` (`oeil`). `table` is a stop like the
   others: the evening lamp is strong, and a page under it would burn.
 - **A weight in `definition.js` is a byte count**, used by the progress bar. `npm test` recounts it.
-- Storage: `iwac-reading-rooms-<room>-parcours` (documents opened) and `iwac-reading-rooms-liste` (list preferred).
+- Storage: `iwac-reading-rooms-<room>-parcours` (documents opened), `iwac-reading-rooms-<room>-table` (documents set
+  aside: `{ documents: [identifiers], ordre: 'trouvaille' | 'date' }`) and `iwac-reading-rooms-liste` (list preferred).
   The page also reads the theme's `iwac-theme-preference`.
 
 ## Tests
