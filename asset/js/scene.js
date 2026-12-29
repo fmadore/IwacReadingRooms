@@ -1,0 +1,831 @@
+// La salle dessinée. Elle ne décide de rien : app.js lui dit où aller, elle dit ce que l'on a touché.
+// Une image se construit en plusieurs prises : la première tout de suite, puis leur moyenne tant que rien ne bouge.
+
+import * as T from '../lib/three-0.187.0.min.js';
+import { LIEU } from './lieu.js';
+import { recevoirJson } from './adresses.js';
+import { voisine, COUPURES, vignette, logoDe, morceau, dePres, ouvertures, coteDe } from './modele.js';
+import { vraie, nommer } from './vrais.js';
+import { Tirage } from './matieres.js';
+import { Salle } from './salle.js';
+import { POLICES } from './etiquettes.js';
+import { creerTable } from './table.js';
+import { parcours } from './marche.js';
+
+const V = (x, y, z) => new T.Vector3(x, y, z), fois = (a, k) => a.map((x) => x * k);
+// amb : part de la lumière calculée d'avance ; expo : réglage de l'œil ; courbe : contraste, saturation, netteté. La salle y ajoute ses néons allumés, et ce que l'œil fait à chaque arrêt (LIEU.ambiances).
+const AMBIANCES = {
+  jour: {
+    amb: [2.6, 2.6, 2.75], expo: 6, courbe: [1.1, 1.14, 0.35, 0], soleil: fois([1, 0.73, 0.46], 2.1), ciel: fois([0.95, 0.98, 1], 0.46),
+    tube: [2.6, 2.5, 2.2], eteint: [0.062, 0.063, 0.06], ampoule: [9, 6, 3.2], halo: 0.05, seuil: 2, voile: 0.3, blanc: [1, 1, 1], jeu: [1, 1, 1, 0.7], bleu: 0.05, bleuTable: 0.03,
+  },
+  nuit: {
+    amb: [2.6, 2.6, 2.75], expo: 12.5, courbe: [1.1, 1.08, 0.35, 0], soleil: [0, 0, 0], ciel: [0.0062, 0.0049, 0.0037],
+    tube: [4.1, 5, 5.2], eteint: [0.011, 0.0115, 0.011], ampoule: [16, 10.5, 5.4], halo: 0.1, seuil: 1.2, voile: 0.5, blanc: [1, 1, 1], jeu: [1, 1, 1, 0.7], bleu: 0.02, bleuTable: 0.012,
+  },
+};
+const ambianceDe = (nom) => ({ ...AMBIANCES[nom], ...LIEU.ambiances[nom] });
+const PRISES = 16;
+const DEBOUT = 150, CHAMP = 58, PORTEE = 200; // hauteur des yeux, champ de vision en marchant, et jusqu'où va la main (centimètres, degrés)
+const AXES = { avant: [1, 0], arriere: [-1, 0], droite: [0, 1], gauche: [0, -1] }; // [devant, de côté]
+
+/** Rend la main au navigateur dès qu'une étape a duré : la page reste vive pendant que la salle se prépare. */
+const canal = new MessageChannel(), suites = [];
+canal.port1.onmessage = () => suites.shift()?.();
+let reprise = 0;
+async function souffler(max = 12) {
+  if (performance.now() - reprise < max) return;
+  await new Promise((f) => { suites.push(f); canal.port2.postMessage(0); });
+  reprise = performance.now();
+}
+const doux = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const sortie = (t) => 1 - (1 - t) ** 3;
+const egal = (t) => t;
+const suiteDe = (i, b) => { let r = 0, k = 1 / b; for (; i; i = Math.floor(i / b), k /= b) r += k * (i % b); return r; };
+
+/** Un bruit qui se raccorde : la poussière, l'usure et les salissures le lisent toutes. */
+function grainer() {
+  const n = 256, d = new Uint8Array(n * n * 4), f = new Float32Array(n * n);
+  let s = 7, bas = 9, haut = -9;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647, l = (t) => t * t * (3 - 2 * t);
+  for (const [k, a] of [[8, 0.5], [16, 0.3], [32, 0.2], [64, 0.14], [128, 0.1]]) {
+    const m = Array.from({ length: k * k }, r), q = (x, y) => m[(y % k) * k + (x % k)];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const X = (x / n) * k, Y = (y / n) * k, i = Math.floor(X), j = Math.floor(Y), u = l(X - i), w = l(Y - j);
+      f[y * n + x] += a * ((q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - w) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * w);
+    }
+  }
+  for (const x of f) { bas = Math.min(bas, x); haut = Math.max(haut, x); }
+  f.forEach((x, i) => d.fill((255 * (x - bas)) / (haut - bas), i * 4, i * 4 + 4));
+  const t = new T.DataTexture(d, n, n);
+  Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+  return t;
+}
+
+export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = false, place = [1, 1, 1], marges: departMarges = {}, progres = () => {}, surSurvol = () => {}, surChoix = () => {}, surLieu = () => {}, surSon = () => {}, mots = null, molette = true } = {}) {
+  if (mots) nommer(mots);
+  const POSTE = LIEU.poste, JOURNAL = LIEU.format, POIDS = LIEU.poids;
+  const moteur = new T.WebGLRenderer({ canvas: canevas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  moteur.outputColorSpace = T.LinearSRGBColorSpace; // le tirage s'occupe du passage à l'écran
+  moteur.toneMapping = T.NoToneMapping;
+  moteur.setClearColor(0x000000, 1);
+  moteur.debug.checkShaderErrors = false;
+  const tirage = new Tirage(moteur), v = (x) => ({ value: x });
+  const commun = {
+    uBits: v(new T.Vector2()), uMiroir: v(V(1, 1, 1)), uOeil: v(V(0, 0, 0)), uSoleil: v(V(0, 0, 0)), uVers: v(V(0, 1, 0)), uOmbre: v(null), uOmbreM: v(new T.Matrix4()), uOmbreK: v(1), uPorte: v(new T.Vector4()), uGraine: v(0),
+    uCube: v(null), uCubeN: v(6), uEnv: v(1), uAmb: v(V(1, 1, 1)), uEnvLieu: v(V(...LIEU.reflets)), uPieceA: v(V(0, 0, 0)), uPieceB: v(V(0, 0, 0)), uBrut: v(0), uGrain: v(null), uJeu: v(new T.Vector4(1, 1, 1, 1)),
+    uSondes: v(null), uSx: v(V(0, 0, 0)), uSz: v(V(0, 0, 0)),
+  };
+  const salle = new Salle(moteur, commun, tirage);
+
+  // ---------------------------------------------------------------- fichiers : demandés tout de suite, la salle se construit en attendant
+  let octets = 0, suivi = true;
+  const compter = (x) => { octets += x; if (suivi) progres(Math.min(octets, POIDS[ambiance]), POIDS[ambiance]); };
+  const lettres = Promise.allSettled(POLICES.map((p) => document.fonts.load(p, 'Aé0ɖɛŋɔƒʋɣɩ')));
+  const enTete = Object.entries(LIEU.logos).filter(([, l]) => l.page); // les logos qui s'impriment dans la salle
+  const [ARR] = await Promise.all([recevoirJson('data/stops.json'), salle.charger(ambiance, compter, souffler, [...enTete.map(([, l]) => l.f), COUPURES]), lettres]);
+  suivi = false; reprise = performance.now();
+  const { J } = salle;
+  commun.uGrain.value = grainer();
+  commun.uBits.value.set(J.bits[0], J.bits[1] - J.bits[0]);
+  commun.uPieceA.value.set(J.piece[0], 0, J.piece[2]); commun.uPieceB.value.set(J.piece[1], J.piece[4], J.piece[3]);
+  const { x: SX, z: SZ } = J.sondes, pas = (a) => (a.at(-1) - a[0]) / (a.length - 1);
+  commun.uSx.value.set(SX[0], pas(SX), SX.length); commun.uSz.value.set(SZ[0], pas(SZ), SZ.length);
+  salle.glace = Math.min(LIEU.planche.colonnes * LIEU.planche.rangs, ...modele.periodiques.filter((P) => P.glace).flatMap((P) => P.numeros.map((x) => x.u))); // à partir de cette une, le papier est glacé
+  await souffler();
+  salle.dresser((n) => { const c = modele.cles.get(n.k)?.objet; return c ? { c, image: vraie(COUPURES), ou: vignette(c) } : { logo: vraie(logoDe(n.titre, Number(n.date.slice(0, 4)))) }; }, (nom) => { const l = enTete.find(([n]) => n.toUpperCase() === nom); return l ? vraie(l[1].f) : null; });
+  await souffler();
+  const monde = new T.Scene(), sol = salle.matieres.sol.uniforms;
+  monde.add(salle.groupe);
+
+  // ---------------------------------------------------------------- ce que l'on peut prendre : chaque objet dessiné mène à une notice
+  const objets = J.objets.map((o, i) => {
+    const m = modele.cles.get(o.k).objet, x = { i, o, objet: m, k: 0, vise: 0, v: 0, viseV: 0, present: true, vu: false };
+    if (o.g === 'journal') { x.exemplaire = m.exemplaire; m.exemplaire.dessin = i; } else m.dessin = i;
+    // le geste de la main : un volume se tire vers soi, une chemise se soulève, un journal glisse hors de sa pile
+    if (o.g === 'volume') x.geste = [0, 0, 2.2];
+    else if (o.g === 'numero') x.geste = m.titre.rebord ? [Math.sin(o.ry) * 1.5, 2.2, Math.cos(o.ry) * 1.5] : [0, 2.8, 0]; // sur un présentoir, il passe par-dessus le rebord
+    else if (m.exemplaire.tas.souleve) x.geste = [0, 2.6, 0];
+    else { const a = ARR[o.tas], d = [a.oeil[0] - a.vise[0], a.oeil[2] - a.vise[2]], l = Math.hypot(...d); x.geste = [(d[0] / l) * 3.2, 0.7, (d[1] / l) * 3.2]; }
+    return x;
+  });
+  /** L'objet dessiné d'un arrêt ou d'une désignation, s'il y en a un. */
+  const pieceDe = (e) => {
+    const o = e?.objet;
+    if (e?.type === 'coupure' || e?.type === 'tourner') return objets[(o.volume || o.exemplaire).dessin];
+    return e?.type === 'volume' || e?.type === 'numero' ? objets[o.dessin] : null;
+  };
+  /** Tous les objets d'un ensemble : un titre, un tas, un périodique. */
+  const piecesDe = (c) => {
+    if (c.type === 'titre') return [...c.objet.volumes, ...c.objet.exemplaires].map((x) => objets[x.dessin]);
+    if (c.type === 'tas') return c.objet.exemplaires.map((x) => objets[x.dessin]);
+    if (c.type === 'periodique') return c.objet.numeros.map((x) => objets[x.dessin]);
+    return [pieceDe(c)].filter(Boolean);
+  };
+
+  // ---------------------------------------------------------------- la place du dessin
+  let [large, haut, densite] = place, L = 1, H = 1, miroir = null, actuelleQ = 1, prises = 0, ombreAFaire = true;
+  function tailler(q = 1) {
+    const d = Math.min(densite, 2, Math.sqrt(2.8e6 / (large * haut))) * q, l = Math.max(1, Math.round(large * d)), h = Math.max(1, Math.round(haut * d));
+    actuelleQ = q; prises = 0;
+    if (miroir && l === L && h === H) return;
+    [L, H] = [l, h];
+    moteur.setPixelRatio(1); moteur.setSize(L, H, false);
+    tirage.taille(L, H);
+    miroir?.dispose();
+    miroir = new T.WebGLRenderTarget(Math.max(1, Math.round(L / 2)), Math.max(1, Math.round(H / 2)), { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    sol.uReflet.value = miroir.texture; sol.uEcran.value.set(L, H);
+  }
+  tailler();
+
+  // ---------------------------------------------------------------- la table de lecture
+  const table = creerTable(commun, salle, { demander: () => demander() });
+  monde.add(table.groupe);
+
+  // ---------------------------------------------------------------- caméra
+  const camera = new T.PerspectiveCamera(50, 1, 3, 1500), P0 = new T.Matrix4();
+  const oeil = { pos: V(0, 142, 285), cible: V(0, 118, -200), fov: 38, expo: 1 }, regard = { lacet: 0, tangage: 0 };
+  // ce que la fiche recouvre : la scène se cadre dans ce qui reste
+  const vide = { g: 0, d: 0, h: 0, b: 0 }, marges = { ...vide, ...departMarges }, but = { ...marges };
+  const libre = (m) => [Math.max(80, large - m.g - m.d), Math.max(80, haut - m.h - m.b)];
+  // la tête suit un peu la souris : ce léger décalage suffit à donner la profondeur
+  const tete = { x: 0, y: 0, versX: 0, versY: 0 };
+  // tour : tourner la tête (« tete »), marcher (« libre ») ou tourner autour d'un document (« orbite »)
+  let A = ambianceDe(ambiance), demande = 0, sale = true, etat = { type: 'salle' }, tour = 'tete';
+  const HAUT = V(0, 1, 0);
+  /** Un champ de vision est réglé pour une image en 4/3 : si la place est plus étroite, il s'ouvre pour la garder entière. */
+  function champ(degres) { const [l, h] = libre(but), k = Math.max(1, (4 / 3 / l) * h); return Math.min(76, (Math.atan(Math.tan((degres * Math.PI) / 360) * k) * 360) / Math.PI); }
+  /** Où est l'œil et où il regarde, sans le léger mouvement de tête. */
+  function regarder() {
+    const d = oeil.cible.clone().sub(oeil.pos), r = d.length(), dr = new T.Vector3().crossVectors(d, HAUT).normalize();
+    if (tour === 'orbite') { const w = d.negate().applyAxisAngle(dr, -regard.tangage).applyAxisAngle(HAUT, -regard.lacet); return { pos: oeil.cible.clone().add(w), dir: w.normalize().negate(), r }; }
+    return { pos: oeil.pos.clone(), dir: d.applyAxisAngle(dr, regard.tangage).applyAxisAngle(HAUT, regard.lacet).normalize(), r };
+  }
+
+  /** Recule dans une direction donnée jusqu'à ce que tous les points tiennent dans l'image. Marges : [gauche, droite, haut, bas]. */
+  function reculer(points, direction, fov, m, [l, ht]) {
+    const d = direction.clone().normalize(), dr = new T.Vector3().crossVectors(d, V(0, 1, 0)).normalize(), h = new T.Vector3().crossVectors(dr, d);
+    for (let f = fov; ; f += 3) {
+      const ty = Math.tan((f * Math.PI) / 360), tx = (ty * l) / ht;
+      const borne = (axe, t, m0, m1) => {
+        const a = t * (1 - m1), b = t * (1 - m0);
+        let R = -Infinity, G = Infinity;
+        for (const p of points) { const x = p.dot(axe), z = p.dot(d); R = Math.max(R, x - a * z); G = Math.min(G, x + b * z); }
+        return { a, b, R, G, z: (G - R) / (a + b) };
+      };
+      const X = borne(dr, tx, m[0], m[1]), Y = borne(h, ty, m[3], m[2]), z = Math.min(X.z, Y.z);
+      const milieu = (q) => (q.R + q.a * z + q.G - q.b * z) / 2;
+      const pos = new T.Vector3().addScaledVector(dr, milieu(X)).addScaledVector(h, milieu(Y)).addScaledVector(d, z);
+      if (pos.y < J.piece[4] - 14 || f > 66) return { pos, cible: pos.clone().addScaledVector(d, points.reduce((s, p) => s + p.dot(d), 0) / points.length - z), fov: f };
+    }
+  }
+  const aLaTable = (l) => l.map(([x, y, z]) => V(x + POSTE.x, y + POSTE.y, z + POSTE.z));
+  const surTable = (e) => e.type === 'volume' || e.type === 'coupure' || e.type === 'numero';
+  /** L'arrêt d'où l'on regarde. Un titre éparpillé se cherche depuis l'entrée. */
+  const arretDe = (e) => (e.type === 'titre' ? (e.objet.range === 'vrac' ? 'salle' : `titre-${e.objet.id}`) : e.type === 'tas' ? e.objet.id : e.type === 'periodique' ? e.objet.arret : e.type === 'coin' ? e.objet.id : surTable(e) ? 'table' : 'salle');
+
+  // une une, ou la page d'un numéro en vrac, se regarde entière, puis de près ; de près, on la fait glisser comme une feuille sous la main
+  const PRES = 2.1;
+  let loupe = null; // { x, z } : le point de la page au milieu de l'image ; cm : centimètres par pixel
+  function vuePage(e, q) {
+    const etroit = q[0] < q[1] * 1.05 && !e.pres, numero = e.type === 'numero', v = e.objet.volume, { l, h } = numero ? e.objet.titre : v ? { l: 2 * v.D, h: v.H } : { l: JOURNAL.l * (e.suite ? 2 : 1), h: JOURNAL.h };
+    // un volume ouvert se regarde d'un peu plus loin : on y voit aussi ses signets. Sur un téléphone, une seule de ses pages, celle de la coupure
+    const cote = etroit && !numero ? coteDe(ouvertures(e.objet)[e.suite || 0].n) : '';
+    if (v && !e.pres) { loupe = null; return reculer(aLaTable(table.pointsOuvert(v, cote)), V(0, -0.88, -0.47), 34, [0.05, 0.05, 0.06, 0.06], q); }
+    // de près, deux pages ne se voient pas de plus loin qu'une seule
+    const r = reculer(aLaTable(numero ? table.pointsNumero(e.objet) : v ? table.pointsPage(v) : table.pointsJournal(e.suite && !e.pres, cote)), V(0, -0.93, -0.37), 34, [0.03, 0.03, 0.04, 0.05], q);
+    if (!e.pres) { loupe = null; return r; }
+    const de = numero ? { x: 0, z: -h / 2 } : pose.lieu(e.suite), quoi = `${e.objet.f}/${e.suite || 0}`;
+    const dir = r.cible.clone().sub(r.pos).normalize(), y = POSTE.y + (de.y ?? 0.4), d = (y - r.pos.y) / dir.y / PRES, t = d * Math.tan((r.fov * Math.PI) / 360), biais = -dir.y;
+    const w = (t * q[0]) / q[1]; // la moitié de ce que l'on voit en largeur
+    if (loupe?.quoi !== quoi) loupe = { quoi, x: de.l > 2 * w ? de.x - de.l / 2 - 0.8 + w : de.x, z: de.z - 1.2 + t / biais }; // on commence par le haut de la page, ou de la coupure ; trop large pour l'image, par sa gauche
+    loupe.cm = (2 * t) / q[1]; loupe.biais = biais;
+    const X = Math.max(0, l / 2 + 0.8 - w), Z = Math.max(0, h / 2 + 0.8 - t / biais);
+    loupe.x = Math.max(-X, Math.min(X, loupe.x)); loupe.z = Math.max(-Z, Math.min(Z, loupe.z));
+    const cible = V(POSTE.x + loupe.x, y, POSTE.z + loupe.z);
+    return { pos: cible.clone().addScaledVector(dir, -d), cible, fov: r.fov };
+  }
+  /** Fait glisser la page que l'on regarde de près, de tant de pixels. */
+  function glisser(ax, ay) {
+    if (!etat.pres || !loupe) return;
+    terminer('camera');
+    loupe.x -= ax * loupe.cm; loupe.z -= (ay * loupe.cm) / loupe.biais;
+    const w = vueDe(etat); oeil.pos.copy(w.pos); oeil.cible.copy(w.cible);
+    demander();
+  }
+
+  let pose = null; // ce qui est sur la table : { cle, type, objet, ... }
+  function vueDe(e) {
+    const q = libre(but), cle = arretDe(e), expo = A.oeil[cle] || 1;
+    if (cle === 'table') {
+      const bas = 0.06; // une marge se compte en part de la demi-hauteur
+      let r;
+      if (dePres(e)) r = vuePage(e, q);
+      else r = reculer(aLaTable(table.pointsFerme(e.objet)), V(0, -0.80, -0.60), 34, [0.14, 0.14, 0.12, bas], q);
+      return { ...r, expo };
+    }
+    const a = (q[0] < q[1] && ARR[cle].debout) || ARR[cle]; // un téléphone tenu droit peut avoir sa propre place
+    return { pos: V(...a.oeil), cible: V(...a.vise), fov: champ(a.champ), expo };
+  }
+
+  function suivre(cible, r) {
+    camera.lookAt(cible);
+    if (!tete.x && !tete.y) return;
+    camera.updateMatrixWorld();
+    const m = camera.matrixWorld.elements, a = 0.024 * Math.min(r, 260);
+    camera.position.x += (m[0] * tete.x + m[4] * tete.y * 0.6) * a; camera.position.y += (m[1] * tete.x + m[5] * tete.y * 0.6) * a; camera.position.z += (m[2] * tete.x + m[6] * tete.y * 0.6) * a;
+    camera.lookAt(cible);
+  }
+  function placerCamera() {
+    const [l, h] = libre(marges), { pos, dir, r } = regarder();
+    camera.fov = oeil.fov;
+    camera.position.copy(pos);
+    suivre(tour === 'orbite' ? oeil.cible : pos.addScaledVector(dir, r), r);
+    camera.setViewOffset(l, h, -marges.g, -marges.h, large, haut);
+    camera.updateMatrixWorld(true);
+  }
+
+  // ---------------------------------------------------------------- mouvements
+  const mouvements = new Map(); // un seul mouvement par chose
+  let fige = reduit;
+  function mouvoir(cle, ms, pasDe, fin = null, courbe = doux, retard = 0) {
+    if (fige || !ms) { mouvements.delete(cle); pasDe(1); fin?.(); demander(); return; }
+    mouvements.set(cle, { t0: undefined, ms, pas: pasDe, fin, courbe, retard });
+    demander();
+  }
+  function avancer(maintenant) {
+    for (const [cle, m] of mouvements) {
+      // la première image montre le départ ; le temps ne compte qu'une fois cette image dessinée
+      if (m.t0 === undefined) { m.t0 = null; m.pas(0); continue; }
+      m.t0 ??= maintenant + m.retard;
+      const t = Math.min(1, Math.max(0, (maintenant - m.t0) / m.ms));
+      m.pas(m.courbe(t));
+      if (t === 1) { if (mouvements.get(cle) === m) mouvements.delete(cle); m.fin?.(); }
+    }
+  }
+  /** Mène tout de suite un mouvement à sa fin. */
+  function terminer(cle) { const m = mouvements.get(cle); if (m) { mouvements.delete(cle); m.pas(1); m.fin?.(); } }
+
+  /** Déplace un objet le long de son geste : k, l'ampleur ; vif, la clarté sous la main. */
+  function tirer(x, k, vif, ms = 190, fin = null, retard = 0) {
+    if (x.vise === k && x.viseV === vif && !fin) return;
+    const k0 = x.k, v0 = x.v;
+    x.vise = k; x.viseV = vif;
+    mouvoir(x, ms, (t) => { x.k = k0 + (k - k0) * t; x.v = v0 + (vif - v0) * t; ranger(x); }, fin, sortie, retard);
+  }
+  function ranger(x) { salle.deplacer(x.i, x.geste[0] * x.k, x.geste[1] * x.k, x.geste[2] * x.k, x.present, x.v); ombreAFaire = true; }
+  const enVue = new Set(); // les numéros d'un titre éparpillé, que l'on montre depuis l'entrée
+  const repos = (x, ms) => tirer(x, enVue.has(x) ? 1.5 : x.vu ? 0.5 : 0, enVue.has(x) ? 0.75 : 0, ms);
+
+  // ---------------------------------------------------------------- ce que l'on pose sur la table
+  const cleDe = (e) => `${e.type}/${e.objet?.f || e.objet?.id || ''}`;
+  let zones = []; // ce que l'on peut toucher sur la table : des boîtes
+  function zonesDeTable() {
+    zones = [];
+    const enPlace = (c, donnees) => zones.push({ c: V(c.centre[0] + POSTE.x, c.centre[1] + POSTE.y, c.centre[2] + POSTE.z), h: V(...c.demi), ...donnees });
+    if (pose.type === 'numero') { for (const p of pose.pieces) if (Math.abs(p.n.rang - pose.objet.rang) < 2) enPlace({ centre: [p.arr.x, p.arr.y / 2 + 0.4, p.arr.z - 1.5], demi: [p.n.titre.l / 2 + 0.3, p.arr.y / 2 + 0.6, p.n.titre.h / 2 + 1.8] }, { type: p.n === pose.objet ? 'une' : 'numero', objet: p.n }); return; }
+    if (pose.corps) enPlace(pose.corps, { type: 'ouvrir', objet: pose.objet });
+    if (pose.page) enPlace(pose.page(pose.suite), { type: 'une', objet: pose.objet });
+    // sur les pages d'un volume : la coupure que l'on regarde, et les autres de la même page
+    for (const q of pose.morceaux || []) enPlace(q, q.c === pose.objet ? { type: 'une', objet: q.c } : { type: 'coupure', objet: q.c });
+    if (pose.pages) for (const [k, sens] of [['g', -1], ['d', 1]]) { const o = voisine(pose.objet, sens); if (o) enPlace(pose.pages[k], { type: 'tourner', objet: o, sens }); }
+  }
+  /** Pose un document sur la table et renvoie le mouvement qui l'y amène. */
+  function poser(e) {
+    terminer('pose');
+    const cle = cleDe(e), avant = pose;
+    if (avant?.cle === cle && (avant.suite || 0) === (e.suite || 0)) return null;
+    if (avant?.cle === cle && avant.ouvrir) {
+      // la même coupure : on ouvre le journal à la page où elle continue, ou on le replie
+      avant.suite = e.suite; zonesDeTable();
+      return { ms: 900, courbe: doux, pas: (t) => avant.ouvrir(e.suite ? t : 1 - t), son: 'page' };
+    }
+    zones = [];
+    const chute = { ms: 420, courbe: sortie, pas(t) {
+      const h = 9 * (1 - t);
+      table.pris.position.y = h;
+      for (const o of table.ombres) { o.position.y = (o.userData.y ?? 0.05) - h; o.material.uniforms.uForce.value = o.userData.force * t; }
+    } };
+    let m = chute, son = 'poser';
+    if (e.type === 'numero') {
+      const de = avant?.type === 'numero' && avant.objet.titre === e.objet.titre && Math.abs(avant.objet.rang - e.objet.rang) === 1 ? avant.objet.rang : null; // le voisin est déjà sur la table
+      pose = { ...e, cle, ...table.numero(e.objet, de) }; m = { ms: pose.ms, pas: pose.animer, fin: pose.finir, courbe: egal }; son = e.objet.titre.glace ? 'revue' : de === null ? 'journal' : 'page'; // quatre-vingts pages ne font pas le bruit de huit
+    } else if (e.type === 'volume') {
+      if (avant?.type === 'coupure' && avant.v === e.objet) {
+        // on referme : la moitié gauche se rabat, puis le volume fermé prend sa place
+        pose = { ...e, cle, v: e.objet };
+        return { son: 'fermer', ms: 640, courbe: doux, pas: (t) => avant.ouverture(1 - t), fin() { pose = { ...e, cle, v: e.objet, ...table.volumeFerme(e.objet) }; zonesDeTable(); } };
+      }
+      pose = { ...e, cle, v: e.objet, ...table.volumeFerme(e.objet) };
+    } else if (e.objet.exemplaire) {
+      const c = e.objet, x = c.exemplaire, meme = avant?.type === 'coupure' && avant.e === x;
+      pose = { ...e, cle, ...table.journal(x, c) };
+      son = meme ? 'page' : 'journal';
+      m = { ms: pose.ms, pas: pose.animer, fin: pose.finir, courbe: egal };
+    } else {
+      const c = e.objet, w = c.volume;
+      if (avant?.type === 'coupure' && avant.v === w) { pose = { ...e, cle, ...table.feuilleter(avant, c, e.suite || 0) }; m = { ms: pose.ms, pas: pose.animer, fin: pose.finir, courbe: egal }; son = pose.feuilles ? 'page' : ''; } else {
+        table.vider(); son = 'ouvrir';
+        pose = { ...e, cle, ...table.volumeOuvert(w, c, e.suite || 0) };
+        if (avant?.type === 'volume' && avant.v === w) m = { ms: 760, pas: pose.ouverture, courbe: doux };
+      }
+    }
+    zonesDeTable();
+    return { ...m, son };
+  }
+  function debarrasser() { terminer('pose'); table.vider(); pose = null; zones = []; }
+  /** Une fois la coupure arrivée, ses deux voisines se demandent d'avance : passer de l'une à l'autre n'attend plus. */
+  function devancer(c) {
+    if (navigator.connection?.saveData) return;
+    const vue = (x) => morceau(x, x.m[0][0]);
+    let fait = false;
+    const suivre = () => { if (fait || etat.objet !== c) return; fait = true; for (const sens of [1, -1]) { const x = voisine(c, sens); if (x) vraie(vue(x)); } };
+    if (vraie(vue(c), suivre)) suivre();
+  }
+
+  // ---------------------------------------------------------------- aller d'un arrêt à l'autre
+  let sorti = null; // ce qui manque à sa place
+  let retour = null; // d'où l'on a pris le document que l'on consulte : on y revient en le reposant
+  const placeDe = (e) => (e.type === 'numero' ? e.objet.titre.arret : e.objet.exemplaire ? e.objet.exemplaire.tas.id : `titre-${(e.objet.volume || e.objet).titre.id}`);
+  /** Mène l'œil jusqu'à une vue, par un chemin qui contourne les meubles. */
+  function mener(w, fin = null) {
+    const de = { ...regarder(), fov: oeil.fov, expo: oeil.expo, m: { ...marges } }, vers = w.cible.clone().sub(w.pos), loin = vers.length();
+    vers.normalize();
+    const bouge = de.pos.distanceTo(w.pos) > 1 || de.dir.angleTo(vers) > 0.004 || Math.abs(de.fov - w.fov) > 0.5 || Object.keys(but).some((k) => Math.abs(but[k] - de.m[k]) > 0.5);
+    const a = [de.pos.x, de.pos.z], b = [w.pos.x, w.pos.z], route = bouge && !fige ? parcours(marche.chemin(a, b, marche.haut, 14) || [a, b]) : null, dir = V(0, 0, 0), sens = V(0, 0, 0);
+    // sur un long trajet, on regarde où l'on va, sauf si cela obligeait à faire deux fois demi-tour
+    const devant = (t) => { const [x0, z0] = route.en(t - 0.02), [x1, z1] = route.en(t + 0.02); return sens.set(x1 - x0, 0, z1 - z0).normalize(); };
+    const tourne = route && route.total > 190 && [0.15, 0.5, 0.85].every((t) => devant(t).dot(de.dir) > -0.25 && sens.dot(vers) > -0.25);
+    oeil.pos.copy(de.pos); oeil.cible.copy(de.pos).addScaledVector(de.dir, de.r); regard.lacet = regard.tangage = 0;
+    tour = surTable(etat) ? 'orbite' : 'tete';
+    const saut = V(0, 0, 0);
+    mouvoir('camera', bouge ? Math.min(1750, 440 + (route?.total || 0) * 1.5 + de.dir.angleTo(vers) * 160) : 0, (t) => {
+      if (t === 1 || !route) { oeil.pos.copy(w.pos); oeil.cible.copy(w.cible); } else {
+        const [x, z] = route.en(t), k = tourne ? Math.max(0, 1 - Math.abs(t - 0.45) / 0.45) : 0;
+        saut.set(x, de.pos.y + (w.pos.y - de.pos.y) * t, z);
+        dir.copy(de.dir).lerp(vers, t);
+        if (dir.lengthSq() < 0.05) dir.addScaledVector(HAUT.clone().cross(de.dir), 0.5); // regards opposés : on tourne par le côté
+        dir.normalize();
+        if (k > 0) dir.lerp(devant(t).setY(-0.12), k * k * (3 - 2 * k) * 0.8).normalize();
+        oeil.pos.copy(saut); oeil.cible.copy(saut).addScaledVector(dir, de.r + (loin - de.r) * t);
+      }
+      oeil.fov = de.fov + (w.fov - de.fov) * t; oeil.expo = de.expo + (w.expo - de.expo) * t;
+      for (const k in but) marges[k] = de.m[k] + (but[k] - de.m[k]) * t;
+    }, fin);
+  }
+  function aller(e, { saut = false, marges: m } = {}) {
+    const avant = etat, x = pieceDe(e), vue = regarder();
+    survol(null);
+    arreter();
+    if (m) Object.assign(but, vide, m);
+    // un document pris à portée de main se repose de l'endroit où l'on était ; pris dans la liste, on revient devant son meuble
+    if (surTable(e) && !surTable(avant)) { const p = x?.o.p || x?.o.pose, q = x && ARR[placeDe(e)].vise; retour = p && Math.hypot((p.length === 3 && x.o.g !== 'journal' ? p[2] : p[1]) - vue.pos.z, p[0] - vue.pos.x, (q[1] - vue.pos.y) * 0.5) < PORTEE + 60 ? { ...vue, lieu: placeDe(e), fov: oeil.fov, expo: oeil.expo, libre: tour === 'libre' } : null; }
+    etat = e;
+    fige = reduit || saut;
+    const vus = enVue.size ? [...enVue] : [];
+    enVue.clear();
+    if (e.type === 'titre' && e.objet.range === 'vrac') for (const y of piecesDe(e)) enVue.add(y);
+    for (const y of new Set([...vus, ...enVue])) if (y !== sorti && y !== x) repos(y, 420);
+    // ce que l'on consulte quitte sa place ; il y revient quand on s'éloigne
+    if (sorti && sorti !== x) { const w = sorti; sorti = null; mouvements.delete(w); w.present = true; w.k = 7; w.vise = null; repos(w, 460); if (!surTable(e)) surSon('ranger', w.o.g === 'volume' ? 1 : 0.5); }
+    if (x && sorti !== x) {
+      sorti = x; x.vu = true;
+      const partir = () => { if (sorti === x) { x.present = false; ranger(x); } };
+      if (surTable(avant)) { mouvements.delete(x); partir(); } else { surSon(x.o.g === 'volume' ? 'tirer' : x.o.g === 'numero' && x.objet.titre.chemise ? 'chemise' : 'fouiller', 1); tirer(x, x.o.g === 'volume' ? 11 : 6, 0.6, 360, partir); }
+    }
+    if (surTable(e)) { const q = poser(e); if (q) { const attend = surTable(avant) ? 0 : 420; mouvoir('pose', q.ms, q.pas, q.fin, q.courbe, attend); if (q.son) setTimeout(surSon, q.son === 'poser' || (q.son === 'revue' && !surTable(avant)) ? attend + 260 : attend, q.son, 1); } }
+    const ici = !surTable(e) && surTable(avant) && retour?.lieu === arretDe(e) ? retour : null;
+    if (!surTable(e)) retour = null;
+    mener(ici ? { pos: ici.pos, cible: ici.pos.clone().addScaledVector(ici.dir, ici.r), fov: ici.fov, expo: ici.expo } : vueDe(e), () => { if (!surTable(etat) && pose) { debarrasser(); demander(); } if (ici && !surTable(etat)) partir(); }); // une fois loin de la table, on la débarrasse
+    lieu = surTable(e) ? null : arretDe(e);
+    if (e.type === 'coupure') devancer(e.objet);
+    fige = reduit;
+    demander();
+  }
+
+  // ---------------------------------------------------------------- marcher
+  const marche = salle.marche;
+  marche.explorer(ARR.salle.oeil[0], ARR.salle.oeil[2]);
+  const touches = new Set(); // avant, arriere, gauche, droite, tourneG, tourneD, haut, bas
+  const allure = { f: 0, l: 0, r: 0, p: 0 }; // vitesses : devant, de côté (cm/s), rotation, inclinaison (rad/s)
+  let route = null, elan = 0, redresse = false, foulee = 0, lieu = 'salle', candidat = 'salle', depuis = 0;
+  const enMarche = () => Boolean(route || touches.size || elan || allure.f || allure.l || allure.r || allure.p);
+  function arreter() { touches.clear(); route = null; elan = 0; allure.f = allure.l = allure.r = allure.p = 0; }
+  /** Quitte un arrêt : le regard part d'où il est ; le corps se redresse en marchant. */
+  function partir() {
+    if (tour === 'libre' && !mouvements.has('camera')) return;
+    const { pos, dir } = regarder(), h = Math.hypot(dir.x, dir.z) || 1;
+    if (pose) { terminer('pose'); debarrasser(); }
+    mouvements.delete('camera'); Object.assign(marges, but);
+    oeil.pos.copy(pos); oeil.cible.set(pos.x + (dir.x / h) * 200, pos.y, pos.z + (dir.z / h) * 200);
+    regard.lacet = 0; regard.tangage = Math.asin(Math.max(-0.98, Math.min(0.98, dir.y)));
+    redresse = regard.tangage < -0.2; tour = 'libre';
+  }
+  /** L'œil s'habitue à la pénombre des travées : la clarté se règle d'après les arrêts voisins. */
+  function clarteEn(x, z) { let s = 0, w = 0; for (const [k, a] of Object.entries(ARR)) { const p = 1 / ((a.oeil[0] - x) ** 2 + (a.oeil[2] - z) ** 2 + 900) ** 1.5; s += p * Math.max(0.75, A.oeil[k] || 1); w += p; } return s / w; } // sous la lampe, l'œil se ferme un peu ; pas au point d'éteindre la salle derrière soi
+  function avancerCorps(dt) {
+    const oui = (k) => (touches.has(k) ? 1 : 0), veut = { f: (oui('avant') - oui('arriere')) * 138, l: (oui('droite') - oui('gauche')) * 112, r: (oui('tourneG') - oui('tourneD')) * 1.55, p: (oui('haut') - oui('bas')) * 0.95 };
+    if (!enMarche()) return false;
+    if (surTable(etat)) { arreter(); return false; }
+    const vite = 1 - Math.exp(-dt / 0.10);
+    for (const k in veut) { allure[k] += (veut[k] - allure[k]) * vite; if (!veut[k] && Math.abs(allure[k]) < (k === 'f' || k === 'l' ? 1.5 : 0.015)) allure[k] = 0; }
+    regard.lacet += allure.r * dt; regard.tangage = Math.max(-1.25, Math.min(1.1, regard.tangage + allure.p * dt));
+    if (allure.p) redresse = false;
+    const { dir } = regarder(), h = Math.hypot(dir.x, dir.z) || 1, fx = dir.x / h, fz = dir.z / h, saut = elan * (1 - Math.exp(-dt / 0.13));
+    elan = Math.abs(elan - saut) < 0.4 ? 0 : elan - saut;
+    let dx = fx * (allure.f * dt + saut) - fz * allure.l * dt, dz = fz * (allure.f * dt + saut) + fx * allure.l * dt;
+    const p = { x: oeil.pos.x, z: oeil.pos.z };
+    if (route) {
+      if (veut.f || veut.l || elan) route = null; else {
+        const reste = route.c.total - route.d;
+        route.v = Math.min(route.v + 420 * dt, 172, 14 + Math.sqrt(2 * 230 * Math.max(0, reste)));
+        route.d += route.v * dt;
+        const [x, z] = route.c.en(route.d / Math.max(1, route.c.total));
+        dx = x - p.x; dz = z - p.z;
+        if (route.d >= route.c.total) route = null;
+      }
+    }
+    const x0 = p.x, z0 = p.z;
+    if (dx || dz) marche.avancer(p, dx, dz);
+    const mx = p.x - x0, mz = p.z - z0, fait = Math.hypot(mx, mz), k = 1 - Math.exp(-fait / 34), dy = (DEBOUT - oeil.pos.y) * k;
+    oeil.pos.x += mx; oeil.pos.z += mz; oeil.pos.y += dy; oeil.cible.x += mx; oeil.cible.z += mz; oeil.cible.y += dy;
+    oeil.fov += (champ(CHAMP) - oeil.fov) * k; oeil.expo += (clarteEn(p.x, p.z) - oeil.expo) * (1 - Math.exp(-dt / 0.35));
+    if (redresse) { regard.tangage += (-0.12 - regard.tangage) * k * 0.7; if (regard.tangage > -0.14) redresse = false; }
+    foulee += fait; if (foulee > 64) { foulee = 0; surSon('pas', Math.min(1.2, 0.55 + fait / Math.max(dt, 1e-3) / 260)); }
+    situer();
+    return true;
+  }
+  const PAR_ARRET = new Map(modele.periodiques.map((P) => [P.arret, P]));
+  const LIEUX = Object.entries(ARR).filter(([k]) => k !== 'salle' && k !== 'table').map(([k, a]) => ({ k, x: a.vise[0], z: a.vise[2], r: k.startsWith('titre-') ? 235 : 150, e: PAR_ARRET.has(k) ? { type: 'periodique', objet: PAR_ARRET.get(k) } : modele.cles.get(k) }));
+  /** De quoi l'on est assez près, en marchant, pour que ce soit là que l'on est. */
+  function situer(net = false) {
+    const { pos, dir } = regarder(), h = Math.hypot(dir.x, dir.z) || 1;
+    let mieux = null, force = 0;
+    for (const p of LIEUX) {
+      const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), c = (dx * dir.x + dz * dir.z) / (d * h), s = c < 0.3 ? 0 : (1 - d / p.r) * (0.4 + 0.6 * c) + (p.k === lieu ? 0.08 : 0);
+      if (d < p.r && s > force) { force = s; mieux = p; }
+    }
+    const k = mieux?.k || 'salle', t = performance.now();
+    if (k !== candidat) { candidat = k; depuis = t; }
+    if (k === lieu || (!net && t - depuis < 260)) return;
+    lieu = k; etat = mieux ? { ...mieux.e } : { type: 'salle' };
+    if (enVue.size) { const l = [...enVue]; enVue.clear(); for (const y of l) if (y !== sorti) repos(y, 420); }
+    surLieu(etat);
+  }
+  /** Se rendre à pied en un point du sol ; vrai si l'on peut s'en approcher. */
+  function marcherVers(x, z, rayon = 60) {
+    const b = marche.proche(x, z, rayon);
+    if (!b) return false;
+    partir(); arreter();
+    if (reduit) { oeil.cible.x += b[0] - oeil.pos.x; oeil.cible.z += b[1] - oeil.pos.z; oeil.cible.y += DEBOUT - oeil.pos.y; oeil.pos.set(b[0], DEBOUT, b[1]); oeil.fov = champ(CHAMP); oeil.expo = clarteEn(...b); if (redresse) regard.tangage = -0.12; redresse = false; situer(true); demander(); return true; }
+    const a = [oeil.pos.x, oeil.pos.z], l = marche.chemin(a, b);
+    if (!l) return false;
+    route = { c: parcours(l), d: 0, v: 40 };
+    montrer(b[0], b[1], 0.8);
+    demander();
+    return true;
+  }
+  // un anneau clair dit où l'on se rendra
+  const repere = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, uniforms: { uK: { value: 0 }, uL: { value: 1 } },
+    vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: 'varying vec2 vU; uniform float uK, uL; void main() { float r = length( vU ), f = fwidth( r ) * 1.2; float a = smoothstep( 0.80 - f, 0.80 + f, r ) * ( 1.0 - smoothstep( 0.93 - f, 0.93 + f, r ) ) + 0.7 * ( 1.0 - smoothstep( 0.10 - f, 0.10 + f, r ) ); vec3 c = vec3( 1.0, 0.93, 0.80 ) * uL; gl_FragColor = vec4( c / ( 1.0 + uL ), min( a, 1.0 ) * uK ); }',
+  }));
+  repere.name = 'repere'; repere.rotation.x = -Math.PI / 2; repere.scale.setScalar(30); repere.visible = false; repere.renderOrder = 5;
+  monde.add(repere);
+  function montrer(x, z, k) { const u = repere.material.uniforms; repere.position.set(x, 0.5, z); repere.visible = true; u.uL.value = 1.6 / (A.expo * oeil.expo); u.uK.value = k; }
+  function cacherRepere() { if (repere.visible && !route) { repere.visible = false; demander(); } }
+
+  // ---------------------------------------------------------------- survol et choix
+  let survole = null;
+  /** Sur la table, le signet désigné se soulève et s'avance. Celui de la page ouverte reste clair. */
+  function soulever(c, v) {
+    const s = pose.signets, i = c.rang, de = s.leve[i];
+    s.eclairer(i, v || (etat.type === 'coupure' && etat.objet === c) ? 1 : 0);
+    mouvoir(`signet-${i}`, v ? 180 : 260, (t) => { if (pose?.signets === s) s.soulever(i, de + (v - de) * t); }, null, sortie);
+  }
+  /** Le numéro désigné, s'il est sur la table : celui que l'on regarde, ou le dessus d'une pile. */
+  const surPile = (c) => (pose?.type === 'numero' && surTable(etat) && (c.type === 'une' || c.type === 'numero') ? pose.pieces.find((p) => p.n === c.objet) : null);
+  const lever = (p, v, ms) => { const d = p.leve; mouvoir(p, ms, (t) => { p.leve = d + (v - d) * t; if (!mouvements.has('pose')) p.placer(); }, null, sortie); };
+  /** cible : { type, objet, … } ou null. Rend visible ce qui est désigné, par la souris comme par la liste. */
+  function survol(c) {
+    if (c?.type === 'sol') { if (!route) { montrer(c.x, c.z, 0.62); demander(); } c = null; } else cacherRepere();
+    if (survole && c && survole.type === c.type && survole.objet === c.objet) return;
+    if (!survole && !c) return;
+    if (survole) {
+      const p = surPile(survole);
+      if (p) lever(p, 0, 170); else if (survole.type !== 'une') {
+        for (const x of piecesDe(survole)) if (x !== sorti) repos(x);
+        const o = survole.objet;
+        if (survole.type === 'coupure' && pose?.signets && pieceDe(survole) === sorti) soulever(o, 0);
+      }
+    }
+    survole = c;
+    if (c && c.type !== 'rien') {
+      const p = surPile(c);
+      if (p) { if (!etat.pres) lever(p, 1, 180); } else if (c.type !== 'une') {
+        const l = piecesDe(c), seul = l.length < 2;
+        for (const x of l) if (x !== sorti) tirer(x, seul ? 1 : 0.55, seul ? 0.7 : 0.45);
+        if (c.type === 'coupure' && pose?.signets && l[0] === sorti) soulever(c.objet, 1);
+      }
+    }
+    demander();
+  }
+
+  const rayon = new T.Ray();
+  function tracer(x, y) {
+    const r = canevas.getBoundingClientRect();
+    rayon.origin.copy(camera.position);
+    rayon.direction.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+  }
+  // le meuble d'un périodique : ce qui entoure ses numéros
+  const autour = modele.periodiques.map((P) => { const p = P.numeros.map((n) => J.objets[n.dessin].p), m = (i) => p.reduce((s, q) => s + q[i], 0) / p.length; return { P, cx: m(0), cz: m(2), bas: Math.max(...p.map((q) => q[1])) + 44 }; });
+  /** Ce que veut dire un point touché dans la salle. À portée de main, on prend ; plus loin, on s'approche. */
+  function reconnaitre(q) {
+    const loin = q.d > PORTEE;
+    if (q.objet >= 0) {
+      const { o, objet: m } = objets[q.objet];
+      if (o.g === 'volume') {
+        if (loin && (etat.type !== 'titre' || etat.objet !== m.titre)) return { type: 'titre', objet: m.titre };
+        if (q.m !== 'bleu') return { type: 'volume', objet: m };
+        // chaque signet porte son rang dans les coordonnées de sa texture : une bande de trois centimètres chacun
+        return { type: 'coupure', objet: modele.cles.get(o.signets[Math.floor(salle.forme.attributes.uv.getY(q.s) / 3 + 1e-3)])?.objet || m.coupures[0] };
+      }
+      if (o.g === 'numero') return !loin || (etat.type === 'periodique' && etat.objet === m.titre) ? { type: 'numero', objet: m } : { type: 'periodique', objet: m.titre };
+      const { tas } = m.exemplaire;
+      return !loin || (etat.type === 'tas' && etat.objet === tas) ? { type: 'coupure', objet: m.exemplaire.coupures[0] } : { type: 'tas', objet: tas };
+    }
+    for (const o of J.notes) if ((!loin || etat.objet?.id === LIEU.papiers[o.quoi]) && touche.fromArray(o.p).distanceTo(q.p) < o.r) return { type: 'papier', objet: o };
+    const { x, y, z } = q.p, versSol = (r) => { const b = marche.proche(x, z, r); return b && Math.hypot(b[0] - oeil.pos.x, b[1] - oeil.pos.z) > 16 ? { type: 'sol', x: b[0], z: b[1] } : null; };
+    if (q.m === 'mur') return y > 250 ? null : versSol(y < 1 ? 55 : 95);
+    if (x < LIEU.meubles.x) for (const [cle, a, b] of LIEU.meubles.liste) if (z > a && z < b) { const t = modele.cles.get(cle).objet; return etat.objet === t && !loin ? { type: 'rien' } : { type: 'titre', objet: t }; }
+    for (const { P, cx, cz, bas } of autour) if (Math.hypot(x - cx, z - cz) < 33 && y < bas) return etat.objet === P ? { type: 'rien' } : { type: 'periodique', objet: P };
+    for (const K of modele.coins) { const q_ = K.zone; if (x > q_.x[0] && x < q_.x[1] && y > q_.y[0] && y < q_.y[1] && z > q_.z[0] && z < q_.z[1]) return etat.objet === K ? { type: 'rien' } : { type: 'coin', objet: K }; }
+    for (const t of modele.tas) { const a = ARR[t.id].vise, d = Math.hypot(x - a[0], z - a[2]); if (d < 30 && y < a[1] + 26) return etat.objet === t ? { type: 'rien' } : { type: 'tas', objet: t }; }
+    return (loin && versSol(95)) || { type: 'rien' };
+  }
+  const boite = new T.Box3(), touche = V(0, 0, 0), I = LIEU.interrupteur;
+  function viser(x, y) {
+    if (surTable(etat)) {
+      // un signet est étroit : on regarde aussi juste à côté du pointeur
+      let direct = null;
+      for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 6], [0, -6]]) {
+        tracer(x + dx, y + dy);
+        const s = pose?.signets?.toucher(touche.copy(rayon.origin).sub(POSTE).sub(table.pris.position), rayon.direction);
+        let mieux = null, d = Infinity;
+        for (const z of zones) if (rayon.intersectBox(boite.set(z.c.clone().sub(z.h), z.c.clone().add(z.h)), touche)) { const e = touche.distanceTo(rayon.origin); if (e < d) { d = e; mieux = z; } }
+        if (s && s.d < d + 1) return { type: 'coupure', objet: s.objet }; // ce qui dépasse du papier, pas ce qui y est pris
+        if (mieux && !(dx || dy)) direct = { type: mieux.type, objet: mieux.objet, sens: mieux.sens };
+      }
+      return etat.pres && direct?.type === 'tourner' ? { type: 'une', objet: etat.objet } : direct; // de près, toucher le reste de la page la montre à nouveau en entier
+    }
+    tracer(x, y);
+    const la = salle.toucher(rayon);
+    if (la.p.z > I.z && Math.hypot(la.p.x - I.x, la.p.y - I.y) < I.r) return { type: 'lumiere' };
+    const c = reconnaitre(la);
+    if (c?.type === 'volume') for (const [dx, dy] of [[5, 0], [-5, 0]]) { tracer(x + dx, y + dy); const q = salle.toucher(rayon); if (q.m === 'bleu' && q.objet >= 0) return reconnaitre(q); }
+    return c;
+  }
+
+  /** Un doigt est plus large qu'un signet : autour de lui, le repère bleu le plus proche l'emporte. */
+  function viserAuDoigt(x, y) {
+    if (!surTable(etat)) for (const r of [0, 7, 14]) for (let i = 0; i < (r ? 8 : 1); i++) {
+      tracer(x + r * Math.cos((i * Math.PI) / 4), y + r * Math.sin((i * Math.PI) / 4));
+      const q = salle.toucher(rayon);
+      if (q.m === 'bleu' && q.objet >= 0 && objets[q.objet].o.g !== 'volume') return reconnaitre(q);
+    }
+    return viser(x, y);
+  }
+
+  let appui = null, dernier = null;
+  // un doigt fait glisser ; deux doigts qui s'écartent approchent la page, qui se rapprochent la rendent entière
+  const doigts = new Map();
+  let pince = 0;
+  const ecart = () => { const [a, b] = [...doigts.values()]; return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+  const surMouvement = (e) => {
+    if (doigts.has(e.pointerId)) doigts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pince) {
+      const k = ecart() / pince;
+      if (dePres(etat) && (etat.pres ? k < 0.84 : k > 1.19)) { pince = ecart(); surChoix({ type: 'une', objet: etat.objet }); }
+      return;
+    }
+    if (appui) {
+      if (e.pointerId !== appui.id) return;
+      const dx = e.clientX - appui.x, dy = e.clientY - appui.y;
+      if (!appui.glisse && Math.hypot(dx, dy) > 7) { appui.glisse = true; survol(null); surSurvol(null); canevas.style.cursor = 'grabbing'; }
+      if (appui.glisse) {
+        const k = (oeil.fov * Math.PI) / 180 / Math.max(300, haut), ax = e.clientX - appui.px, ay = e.clientY - appui.py;
+        appui.px = e.clientX; appui.py = e.clientY;
+        if (etat.pres) glisser(ax, ay); else if (tour === 'orbite') { regard.lacet = Math.max(-0.45, Math.min(0.45, regard.lacet + ax * 0.0028)); regard.tangage = Math.max(-0.22, Math.min(0.22, regard.tangage + ay * 0.0028)); } else {
+          // le point saisi reste sous le doigt ; on peut faire un tour complet, mais pas se renverser
+          const p = Math.asin(regarder().dir.y);
+          regard.lacet += ax * k; regard.tangage += Math.max(-1.25 - p, Math.min(1.1 - p, ay * k)); redresse = false;
+          if (tour === 'libre' || Math.abs(regard.lacet) > 0.5) { partir(); redresse = false; situer(); }
+        }
+        demander();
+      }
+      return;
+    }
+    if (e.pointerType === 'touch') return;
+    dernier = e;
+    if (!reduit && qualite === 1) {
+      const r = canevas.getBoundingClientRect();
+      tete.versX = ((e.clientX - r.left) / r.width) * 2 - 1; tete.versY = 1 - ((e.clientY - r.top) / r.height) * 2;
+      demander();
+    }
+    if (surMouvement.attente) return;
+    surMouvement.attente = requestAnimationFrame(() => {
+      surMouvement.attente = 0;
+      survoler();
+    });
+  };
+  /** Ce qui est sous la souris, maintenant. */
+  function survoler() {
+    const p = central ? centre() : dernier && [dernier.clientX, dernier.clientY];
+    if (!p || appui || mouvements.has('camera') || enMarche() || (central && surTable(etat))) return;
+    const c = viser(...p), rien = !c || c.type === 'rien';
+    survol(rien ? null : c); canevas.style.cursor = rien ? 'grab' : 'pointer';
+    surSurvol(rien || c.type === 'sol' ? null : c, ...p);
+  }
+  // au clavier, on désigne ce qui est au centre de l'image
+  let central = false;
+  const centre = () => { const r = canevas.getBoundingClientRect(), [l, h] = libre(marges); return [r.left + marges.g + l / 2, r.top + marges.h + h / 2]; };
+  function choisir(c) { surSurvol(null); if (c?.type === 'sol') marcherVers(c.x, c.z); else if (c) surChoix(c); }
+  const surAppui = (e) => {
+    if (e.button) return;
+    canevas.setPointerCapture(e.pointerId);
+    doigts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (doigts.size > 1) { appui = null; pince = doigts.size === 2 ? ecart() : 0; return; }
+    appui = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, glisse: false };
+  };
+  const surLacher = (e) => {
+    doigts.delete(e.pointerId);
+    if (doigts.size < 2) pince = 0;
+    const a = appui; appui = null;
+    if (!a || a.glisse || e.type === 'pointercancel') { canevas.style.cursor = 'grab'; if (a?.glisse && tour === 'libre') situer(true); return; }
+    choisir((e.pointerType === 'touch' ? viserAuDoigt : viser)(e.clientX, e.clientY));
+  };
+  const surMolette = (e) => {
+    if (e.ctrlKey) return; // Ctrl + molette reste au navigateur
+    if (!molette && !etat.pres) return; // dans un bloc, la molette fait défiler la page autour, sauf quand on parcourt une page de près
+    if (surTable(etat)) {
+      // une page s'approche d'un cran de molette, puis défile
+      if (!dePres(etat)) return;
+      e.preventDefault();
+      const k = e.deltaMode === 1 ? 20 : 1;
+      if (etat.pres) glisser(-e.deltaX * k, -e.deltaY * k); else if (e.deltaY < 0 && !mouvements.has('camera')) surChoix({ type: 'une', objet: etat.objet });
+      return;
+    }
+    e.preventDefault();
+    if (reduit) return;
+    partir(); route = null; survol(null); surSurvol(null);
+    elan = Math.max(-150, Math.min(150, elan - Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode === 1 ? 20 : 1))) * 0.5));
+    demander();
+  };
+  const surSortie = () => { dernier = null; tete.versX = tete.versY = 0; demander(); if (!appui) { survol(null); surSurvol(null); } };
+  canevas.addEventListener('pointermove', surMouvement);
+  canevas.addEventListener('pointerdown', surAppui);
+  canevas.addEventListener('pointerup', surLacher);
+  canevas.addEventListener('pointercancel', surLacher);
+  canevas.addEventListener('pointerleave', surSortie);
+  canevas.addEventListener('wheel', surMolette, { passive: false });
+
+  // ---------------------------------------------------------------- lumière du jour, lumière du soir
+  const reflets = new T.PMREMGenerator(moteur);
+  let env = null;
+  let fondu = 1; // quand la lumière change, l'œil met un instant à s'y faire
+  let demandee = '';
+  async function mettreAmbiance(nom, vif = false) {
+    demandee = nom;
+    await salle.lire(nom);
+    if (demandee !== nom) return; // une autre lumière a été demandée entre-temps
+    const f = tirage.fin.uniforms;
+    A = ambianceDe(nom);
+    salle.eclairer(nom);
+    commun.uAmb.value.set(...A.amb); commun.uSoleil.value.set(...A.soleil); commun.uJeu.value.set(...A.jeu);
+    f.expo.value = A.expo; f.courbe.value.set(...A.courbe); f.forceHalo.value = A.halo; f.voile.value = A.voile; f.blanc.value.set(...A.blanc); tirage.seuil = A.seuil;
+    const d = salle.matieres.dehors.uniforms, l = salle.lampes.uniforms;
+    d.uCiel.value.set(...A.ciel); l.uTube.value.set(...A.tube); l.uAmpoule.value.set(...A.ampoule); l.uAllume.value.set(...A.allume); l.uEteint.value.set(...A.eteint);
+    salle.matieres.bleu.uniforms.uEmet.value = A.bleu; table.bleu.uniforms.uEmet.value = A.bleuTable;
+    oeil.expo = tour === 'libre' ? clarteEn(oeil.pos.x, oeil.pos.z) : A.oeil[arretDe(etat)] || 1;
+    // ce que renvoient les surfaces satinées : la salle elle-même, vue du milieu de l'allée
+    salle.ombrer(camera); ombreAFaire = false;
+    commun.uBrut.value = 1; commun.uCube.value = null; commun.uEnv.value = 0; table.groupe.visible = false; sol.uReflet.value = null; commun.uOeil.value.copy(commun.uEnvLieu.value);
+    const neuf = reflets.fromScene(monde, 0, 2, 1400, { size: 128, position: commun.uEnvLieu.value.clone() });
+    env?.dispose(); env = neuf;
+    commun.uCube.value = env.texture; commun.uCubeN.value = env.texture.mipmaps.length - 1; commun.uEnv.value = 1; commun.uBrut.value = 0; table.groupe.visible = true; sol.uReflet.value = miroir.texture;
+    if (!vif) mouvoir('fondu', 900, (t) => { fondu = 0.35 + 0.65 * t; }, null, sortie);
+    demander();
+  }
+
+  // ---------------------------------------------------------------- dessin, seulement quand quelque chose change
+  function dessiner() {
+    placerCamera();
+    tirage.fin.uniforms.expo.value = A.expo * oeil.expo * fondu;
+    P0.copy(camera.projectionMatrix);
+    if (ombreAFaire) { salle.ombrer(camera); ombreAFaire = false; }
+    commun.uGraine.value = prises;
+    // chaque prise vise un peu à côté de la précédente : leur moyenne lisse les bords et les ombres
+    if (prises) { const e = camera.projectionMatrix.elements; e[8] += ((suiteDe(prises, 2) - 0.5) * 2) / L; e[9] += ((suiteDe(prises, 3) - 0.5) * 2) / H; }
+    if (prises % 4 === 0 && !surTable(etat)) {
+      // le sol ciré : la salle dessinée une seconde fois, à l'envers
+      salle.groupe.scale.y = -1; salle.groupe.updateMatrixWorld(true); salle.sol.visible = table.groupe.visible = false; const anneau = repere.visible; repere.visible = false;
+      commun.uMiroir.value.set(1, -1, 1); commun.uOeil.value.copy(camera.position).multiply(commun.uMiroir.value);
+      moteur.setRenderTarget(miroir); moteur.clear(); moteur.render(monde, camera);
+      salle.groupe.scale.y = 1; salle.groupe.updateMatrixWorld(true); salle.sol.visible = table.groupe.visible = true; repere.visible = anneau; commun.uMiroir.value.set(1, 1, 1);
+    }
+    commun.uOeil.value.copy(camera.position);
+    tirage.rendre(monde, camera, prises);
+    camera.projectionMatrix.copy(P0);
+    prises++;
+  }
+  // si l'ordinateur peine pendant un mouvement, l'image perd en finesse ; elle la retrouve dès que tout s'arrête
+  let qualite = 1, lentes = 0, precedente = 0, nettete = 0, suivait = false;
+  function image(t) {
+    demande = 0;
+    const dt = t - precedente; precedente = t;
+    const ex = tete.versX - tete.x, ey = tete.versY - tete.y, suit = Math.abs(ex) + Math.abs(ey) > 0.003, k = suit ? 1 - Math.exp(-(dt > 100 ? 16 : dt) / 170) : 1;
+    tete.x += ex * k; tete.y += ey * k;
+    if (suivait && !suit) requestAnimationFrame(survoler); // la tête s'arrête : ce qui est sous le pointeur a pu changer
+    suivait = suit;
+    const marchait = enMarche(), pieds = avancerCorps(Math.min(50, dt > 100 ? 16 : dt) / 1000);
+    if (marchait && !enMarche()) { cacherRepere(); situer(true); requestAnimationFrame(survoler); }
+    // seuls les grands mouvements comptent : un volume qui s'avance sous la souris ne brouille pas toute l'image
+    const grand = pieds || mouvements.has('camera') || mouvements.has('pose') || suit || Boolean(appui?.glisse), bouge = grand || mouvements.size > 0 || sale;
+    if (grand && dt < 400) lentes = Math.max(0, lentes + (dt > 34 ? 1 : -1)); else lentes = 0;
+    if (lentes > 9 && qualite > 0.5) { qualite *= 0.75; lentes = 0; tete.versX = tete.versY = 0; } // et la tête ne suit plus la souris
+    if (grand && actuelleQ !== qualite) tailler(qualite);
+    if (bouge) prises = 0;
+    sale = false;
+    avancer(t);
+    dessiner();
+    clearTimeout(nettete);
+    if (grand || mouvements.size || sale || enMarche()) planifier();
+    else if (actuelleQ < 1) nettete = setTimeout(() => { tailler(1); planifier(); }, 160);
+    else if (prises < PRISES) planifier();
+  }
+  function planifier() { demande ||= requestAnimationFrame(image); }
+  function demander() { sale = true; planifier(); }
+
+  function dimensionner(l, h, d, m) {
+    large = Math.max(1, l); haut = Math.max(1, h); densite = d;
+    if (m) Object.assign(but, vide, m);
+    tailler();
+    mouvements.delete('camera');
+    Object.assign(marges, but);
+    if (tour === 'libre') oeil.fov = champ(CHAMP); else Object.assign(oeil, vueDe(etat));
+    if (pose && !surTable(etat)) debarrasser();
+    demander();
+  }
+  /** La fiche s'ouvre ou se ferme : on se recadre sans changer de place. */
+  function recadrer(m) {
+    Object.assign(but, vide, m);
+    if (surTable(etat)) mener(vueDe(etat)); else {
+      const de = { ...marges }, f0 = oeil.fov, f1 = tour === 'libre' ? champ(CHAMP) : vueDe(etat).fov;
+      mouvoir('marges', 320, (t) => { for (const k in but) marges[k] = de[k] + (but[k] - de[k]) * t; if (!enMarche() && !mouvements.has('camera')) oeil.fov = f0 + (f1 - f0) * t; });
+    }
+  }
+
+  // ---------------------------------------------------------------- derniers préparatifs
+  // les programmes se compilent un à un, en arrière-plan ; la page n'attend jamais la carte graphique
+  await souffler();
+  const aCompiler = [], prevus = new Set();
+  const prevoir = (o, matieres, s) => { const m = matieres.filter((x) => x && !prevus.has(x)); m.forEach((x) => prevus.add(x)); if (m.length) aCompiler.push([o, s, m]); };
+  monde.add(table.amorce);
+  monde.traverse((o) => { if (o.isMesh) prevoir(o, [].concat(o.material), monde); });
+  prevoir(salle.portee, [salle.portee.material.find((m) => m.visible)]);
+  for (const m of [reflets._ggxMaterial, reflets._integrationMaterial]) if (m && reflets._boxMesh) prevoir(reflets._boxMesh, [m]);
+  for (const m of [tirage.ajoute, tirage.descend, tirage.monte, tirage.fin]) prevoir(tirage.quad, [m]);
+  for (const [o, s, m] of aCompiler) { const avant = o.material; if (!s) o.material = m[0]; moteur.compile(o, camera, s); o.material = avant; await souffler(); }
+  monde.remove(table.amorce);
+  const { programs } = moteur.info, gl = moteur.getContext();
+  while (!gl.isContextLost() && programs.some((p) => !p.isReady())) await new Promise((f) => setTimeout(f, 20));
+  for (const p of programs) { p.getUniforms(); await souffler(); }
+  for (const t of [...Object.values(salle.img), ...salle.planches.map((p) => p.texture)]) { moteur.initTexture(t); await souffler(); }
+  Object.assign(oeil, vueDe(etat));
+  placerCamera();
+  await mettreAmbiance(ambiance, true);
+  await souffler(0);
+  return {
+    tirage, aller, survol, viserAuDoigt, dimensionner, recadrer, demander, dessiner, mettreAmbiance, camera, oeil, moteur, mouvements, salle, objets, commun, viser, marche, marcherVers, arreter, regarder, glisser,
+    /** Tient ou relâche une commande de marche : avant, arriere, gauche, droite, tourneG, tourneD, haut, bas. Faux si l'on a un document en main. */
+    marcher(nom, oui = true) {
+      if (surTable(etat)) return false;
+      if (!oui) { touches.delete(nom); return true; }
+      if (reduit && !AXES[nom]) { partir(); regard.lacet += { tourneG: 1, tourneD: -1 }[nom] * (Math.PI / 6) || 0; regard.tangage = Math.max(-1.25, Math.min(1.1, regard.tangage + ({ haut: 1, bas: -1 }[nom] * 0.25 || 0))); redresse = false; situer(true); demander(); requestAnimationFrame(survoler); return true; }
+      if (reduit) { const { dir } = regarder(), h = Math.hypot(dir.x, dir.z) || 1, [f, l] = AXES[nom], p = { x: oeil.pos.x, z: oeil.pos.z }; marche.avancer(p, ((dir.x * f - dir.z * l) / h) * 45, ((dir.z * f + dir.x * l) / h) * 45); return marcherVers(p.x, p.z, 30); }
+      partir(); route = null; survol(null); touches.add(nom); demander();
+      return true;
+    },
+    enMarche, centre,
+    viserAuCentre(oui) { if (central === oui) return; central = oui; if (oui) survoler(); else { survol(null); surSurvol(null); } },
+    /** Prend ce qui est au centre, comme un clic. */
+    prendre() { if (!mouvements.has('camera') && !enMarche()) choisir(viser(...centre())); },
+    /** Vrai quand l'image a fini de s'affiner. */
+    posee: () => !mouvements.size && !demande && !enMarche() && prises >= PRISES,
+    /** Ce que l'on a déjà ouvert reste un peu sorti de sa place. */
+    marquerVus(liste) { for (const e of liste) { const x = pieceDe(e); if (x) { x.vu = true; if (x !== sorti) repos(x); } } },
+    oublier() { for (const x of objets) { x.vu = false; if (x !== sorti) repos(x); } },
+    reduire(x) { reduit = x; fige = x; tete.versX = tete.versY = 0; },
+  };
+}

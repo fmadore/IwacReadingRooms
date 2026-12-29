@@ -1,0 +1,151 @@
+# AGENTS.md
+
+Instructions for coding agents, and people, working in this repository. The README is for site
+administrators; this file covers what you need to change the code without breaking it.
+
+## Project
+
+An Omeka S module for the **Islam West Africa Collection** (IWAC; in French, *Collection Islam Afrique de
+l'Ouest*), a francophone digital collection at ZMO Berlin. It shows a walkable 3D reading room where the
+collection's documents are found by coming across them. Each room has a page and a page block; the same visit
+exists as a list.
+
+| Path | What |
+|---|---|
+| `Module.php`, `config/`, `src/`, `view/` | the Omeka side: two routes, one controller, one page block, no table, no setting |
+| `asset/js/` | the engine: plain ES modules, in French, with three.js |
+| `asset/css/` | `room.css` for the page, `block.css` for the block |
+| `asset/rooms/<id>/` | a room: its definition, words, data, light, materials. Everything the engine must not know |
+| `asset/lib/` | three.js, a bundle of the classes the engine uses |
+| `asset/dist/` | built by `npm run build`, not committed |
+| `scripts/` | the build, the translation catalogue, the test pages |
+| `tests/` | `php/`, `js/`, `browser/`, `omeka/` (a real Omeka), `phpstan/`, `fixtures/` |
+| `tools/` | what makes a room's data. Never shipped |
+
+## Rules of the rooms
+
+These come from the curator. A change that breaks one is a bug, however good it looks.
+
+- **Blue means "in the collection".** Nothing else is blue, except what is printed on a real document and the
+  page's own links and buttons.
+- **Printed and legible = in the collection. Fine hatching = what it lacks. Handwriting = from the record.**
+  Never print imitated text, and never let a hatched area look readable.
+- **No generated image.** Objects are modelled, materials painted by a script, light computed. The look is a very
+  realistic game, not a fake photograph.
+- **Real covers and mastheads, or none.** Never redraw a logo.
+- **Disorder has reasons.** The state press is bound, the private press is loose. No decorative stain or crack.
+- **Neither exoticism nor misery.** Wear, labels and work in progress; no golden dust, no music.
+- **One room, one place.** Never mix photographs of several cities into one "African" room.
+- **The page names no library.** Neither do the sources: a name goes in a git-ignored `local.json`.
+- IWAC is a **collection**, never an "archive". The pages say « vous ».
+- A summary written by AI carries the EU label (`#ia`), in both languages, as on the collection's site.
+
+What a room assumes is written in its list, under `vrai` and `suppose` in `mots.*.js`. Assume something new, and
+you add a line there.
+
+## Commands
+
+```bash
+npm ci                 # once
+npm run lint           # ESLint
+npm test               # rooms, words, page layout, cleaning (node:test)
+npm run build          # asset/dist/
+npm run test:browser   # Playwright, on the built engine: Chromium, Firefox, WebKit
+npm run verify         # all of the above, in order
+npm run serve          # the pages without Omeka
+npm run fixtures       # re-render tests/fixtures/ after a change in view/ or src/
+npm run strings        # template.pot, and fr.mo from fr.po
+composer install && composer test && composer lint && composer analyse
+```
+
+| You changed | Run | Commit too |
+|---|---|---|
+| `view/` or `src/` | `npm run fixtures`, `composer test`, `composer lint`, `composer analyse`, `tests/omeka/render.php` | `tests/fixtures/` |
+| a string in PHP | translate it in `language/fr.po`, then `npm run strings` | `language/` |
+| `asset/js/` or `asset/css/` | `npm run verify` | |
+| a file of a room | `npm test`, which recounts the weights in `definition.js` | |
+| anything a visitor or an administrator can see | | a line in `CHANGELOG.md` |
+
+PHPStan reads the real Omeka: set `OMEKA_PATH` to an unpacked release (`.github/scripts/fetch-omeka.sh` fetches the
+one CI uses into `.integration/`). `tests/omeka/render.php` installs the module in a disposable Omeka with an empty
+database, puts the block on a French and an English site and asks for their pages; its header says how. It is the
+only test in which Omeka itself decides whether a visitor may see a page.
+
+## The Omeka side
+
+- **Two routes, children of core's `site`:** `reading-room/:room` and `salle-de-lecture/:room`. IWAC-SEO replaces the
+  `site` route to drop `/s/`; the children follow. Never build an address by hand: `RoomPage::url()`.
+- **The page is terminal.** `show.phtml` prints the whole document, without the theme's layout.
+- **How a record is addressed is learnt, not configured.** `RoomPage::records()` looks up the document named in
+  `room.json` (`first`): if this Omeka holds it, links use the current site's own addresses, by identifier or by
+  number; if not, they lead to the collection's site.
+- **The block works under any theme.** Its colours are IWAC-theme tokens with their light value as a fallback. Its
+  links are styled with `:any-link` behind the block's class, because a theme's `a:link` outranks a single class:
+  Omeka's default theme printed the button's label dark red on blue.
+- Settings reach the engine as a JSON island, `#settings`. `asset/js/adresses.js` documents each key.
+- The block takes its site from `$view->currentSite()`.
+
+## The engine
+
+**`app.js` never imports three.js, even through another file.** The list must work without it. On the list's side:
+`modele`, `lieu`, `adresses`, `images`, `net`, `net-ouvrier`, `miseenpage`, `fiches`, `squelette`, `textes/*`. On the
+drawing's side, loaded by `import('./scene.js')`: all the others.
+
+**The engine names no room and no newspaper.** A test reads its sources for them. What is particular to a room goes in
+its folder.
+
+The code and its comments are in French. The words that matter:
+
+| French | In the engine |
+|---|---|
+| `lieu`, `LIEU` | the open room's definition |
+| `arret` | a stop: where the camera stands to look at something (`data/stops.json`) |
+| `coupure`, `numero` | a press clipping; a complete issue of a periodical |
+| `relie`, `vrac`, `absent` | the three ways a title is kept: in volumes, loose in piles, or in the room but not in the collection |
+| `tas` | a pile of loose newspapers |
+| `une`, `planche` | a front page or cover; the contact sheet of all of them |
+| `morceau`, `piece` | one scanned image of a clipping (a clipping may run over several pages) |
+| `signet` | the blue slip that marks a clipping in a volume |
+| `cartel` | the label at the bottom left of the drawing |
+| `fiche` | the side panel; without the drawing, the whole page |
+| `poste` | where a document is laid to be read: the edge of the table |
+| `pres`, `dePres` | a document seen close up |
+| `vrais`, `figurees`, `hachures` | what comes from the collection as it is; the pages drawn around it; the hatching |
+| `net`, `mettre au net` | cleaning an image: even paper, dark ink, a straight cover |
+| `ambiance`, `jour`, `nuit` | the light: day, evening |
+
+- **An image comes from the collection when a document is opened.** `images.js` asks Omeka for its "large" file, then
+  the IIIF service for a finer one when the reader looks closely; if the first fails, the second takes its place. A worker
+  (`net-ouvrier.js`) cleans it. While it is on its way, the page says so in blue between its brackets; if it does not
+  come, the page says that too. Ask IIIF for `!1600,1600` (at most this size): a fixed width answers 400 when the
+  original is narrower.
+- **A script that asks islam.zmo.de for many images or records does it one request at a time.** The site closes the
+  connection on a client in a hurry. `tools/make_sources.py` shows how.
+- **Every material needs its own `customProgramCacheKey`.** Without one, three.js gives two materials the same
+  program: the floor lost its reflection and the pages burnt out.
+- **Brightness is set stop by stop**, in `ambiances` in the room's `definition.js` (`oeil`). `table` is a stop like the
+  others: the evening lamp is strong, and a page under it would burn.
+- **A weight in `definition.js` is a byte count**, used by the progress bar. `npm test` recounts it.
+- Storage: `iwac-reading-rooms-<room>-parcours` (documents opened) and `iwac-reading-rooms-liste` (list preferred).
+  The page also reads the theme's `iwac-theme-preference`.
+
+## Tests
+
+- `tests/browser/` opens the pages in `tests/fixtures/`, printed by the real templates, with the **built** engine. No
+  test calls islam.zmo.de: the images are drawn on the spot.
+- `@drawing` needs WebGL and `@axe` runs in Chromium only. A drawing test on a machine without a graphics card is slow,
+  not broken.
+- Look at a change in both lights, on a wide screen, in a small window (about 800 × 600) and on a phone.
+
+## Releases
+
+The version is in `config/module.ini`, `package.json` (and its lock), `CITATION.cff` and the newest section of
+`CHANGELOG.md`. `.github/scripts/check-version.sh` fails when they differ. To release: set them, commit, then
+`git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow runs all of CI on the tag, builds `asset/dist/`, checks the zip
+and publishes it. Pushing to `main` deploys nothing. Run the release workflow by hand to rehearse.
+
+- Every dependency is a development dependency. Never declare `laminas/*` or `psr/*` in `composer.json`: Omeka
+  provides them, and a second copy takes the site down.
+- A development-only file needs an `export-ignore` line in `.gitattributes`.
+- Actions are pinned by commit, with the release in a comment. Dependabot proposes the next one.
+- Commit messages: imperative, short, no attribution lines.

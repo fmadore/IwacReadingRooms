@@ -1,0 +1,30 @@
+{
+  "name": "iwac-reading-rooms",
+  "version": "0.1.0",
+  "description": "Walkable 3D reading rooms for the Islam West Africa Collection, an Omeka S module",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "repository": "github:fmadore/IwacReadingRooms",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint .",
+    "test": "node --test \"tests/js/*.test.mjs\"",
+    "test:browser": "playwright test",
+    "fixtures": "php scripts/render-fixtures.php",
+    "strings": "php scripts/strings.php",
+    "serve": "node tests/browser/server.mjs",
+    "verify": "npm run lint && npm test && npm run build && npm run test:browser"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
+  }
+}

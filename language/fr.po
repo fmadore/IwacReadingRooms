@@ -1,0 +1,50 @@
+# Traduction française du module IWAC Reading Rooms.
+#
+# This file is distributed under the same license as the module.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: IWAC Reading Rooms\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fr\n"
+
+msgid "IWAC Reading Room"
+msgstr "IWAC : salle de lecture"
+
+msgid "Reading room"
+msgstr "Salle de lecture"
+
+msgid "Choose a reading room for the block."
+msgstr "Choisissez une salle de lecture pour le bloc."
+
+msgid "Heading"
+msgstr "Titre"
+
+msgid "Printed above the room. Leave blank if the page already has one."
+msgstr "Affiché au-dessus de la salle. Laissez vide si la page a déjà un titre."
+
+msgid "Introduction"
+msgstr "Introduction"
+
+msgid "Optional text between the heading and the room."
+msgstr "Texte facultatif, entre le titre et la salle."
+
+msgid "A blue slip or tab marks what is in the collection: %1$d press clippings and %2$d complete issues."
+msgstr "Un signet ou un onglet bleu marque ce qui est dans la collection : %1$d coupures de presse et %2$d numéros complets."
+
+msgid "Enter the room"
+msgstr "Entrer dans la salle"
+
+msgid "Browse the list"
+msgstr "Parcourir la liste"
+
+msgid "The room is in 3D, about %s MB. The list holds the same documents."
+msgstr "La salle est en 3D, environ %s Mo. La liste contient les mêmes documents."
+
+msgid "The visit could not start. Reload the page to try again."
+msgstr "La visite n’a pas pu commencer. Rechargez la page pour réessayer."
+
+msgid "This room needs JavaScript."
+msgstr "Cette salle a besoin de JavaScript."

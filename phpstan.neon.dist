@@ -1,0 +1,19 @@
+# Analysed against the real Omeka S in OMEKA_PATH, whose autoloader
+# tests/phpstan/bootstrap.php registers: no stub stands for an Omeka class.
+# There is no baseline. Fix a new finding rather than record it.
+parameters:
+    level: 8
+    phpVersion: 80400
+    paths:
+        - Module.php
+        - src
+        - tests/phpstan
+    bootstrapFiles:
+        - tests/phpstan/bootstrap.php
+    treatPhpDocTypesAsCertain: false
+
+services:
+    -
+        class: IwacReadingRooms\PHPStan\ViewHelpers
+        tags:
+            - phpstan.broker.methodsClassReflectionExtension

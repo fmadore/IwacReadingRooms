@@ -1,0 +1,16 @@
+{
+  "id": "togo",
+  "title": { "fr": "Dans les rayonnages", "en": "In the Stacks" },
+  "place": { "fr": "Une salle de lecture au Togo", "en": "A reading room in Togo" },
+  "teaser": {
+    "fr": "Sur une chaise, sept journaux attendent d’être rangés. Un autre s’est perdu derrière le rayonnage d’acier.",
+    "en": "On a chair, seven newspapers wait to be put away. Another has strayed behind the steel shelving."
+  },
+  "summary": {
+    "fr": "On marche librement dans la salle, de jour ou le soir. Togo-Presse y est relié en volumes ; la presse privée s’entasse dans un carton, sur une chaise et par terre. Un signet ou un onglet bleu marque ce qui est dans la Collection Islam Afrique de l’Ouest : 329 coupures de presse sur l’islam et les musulmans, et 21 numéros complets de deux périodiques islamiques.",
+    "en": "Walk around the room freely, by day or in the evening. Togo-Presse stands in bound volumes; the private press is heaped in a box, on a chair and on the floor. A blue slip or tab marks what is in the Islam West Africa Collection: 329 press clippings about Islam and Muslims, and 21 complete issues of two Islamic periodicals."
+  },
+  "documents": { "clippings": 329, "issues": 21 },
+  "first": { "id": 67404, "identifier": "iwac-article-0008748" },
+  "megabytes": 7
+}

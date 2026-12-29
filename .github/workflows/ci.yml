@@ -1,0 +1,221 @@
+# CI: the PHP side, the engine, and the module in a real Omeka S, on every pull request and push to main.
+#
+# Also a reusable workflow: release.yml calls it and publishes nothing unless this whole suite
+# passed on the tagged tree.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# github.workflow is the caller's name when release.yml calls this one: the prefix keeps the two
+# groups apart, or this run would cancel the release that waits for it.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      # The floor in composer.json, and what islam.zmo.de runs.
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Syntax
+        run: |
+          find . -path ./vendor -prune -o \( -name '*.php' -o -name '*.phtml' \) -print0 \
+            | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: Install the development tools
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Tests
+        run: composer test
+
+  quality:
+    name: PHP quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Composer metadata
+        run: composer validate --strict
+
+      # Each check runs even when an earlier one fails, so that one push reports them all.
+      - name: The version is the same everywhere
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/check-version.sh
+
+      - name: The translation catalogue is current and complete
+        if: ${{ !cancelled() }}
+        run: php scripts/strings.php --check
+
+      - name: The pages the browser tests open are those the templates print
+        if: ${{ !cancelled() }}
+        run: php scripts/render-fixtures.php --check
+
+      - name: Install the development tools
+        if: ${{ !cancelled() }}
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Coding standard (PSR-12)
+        if: ${{ !cancelled() }}
+        run: composer lint
+
+      - name: Download and verify Omeka S
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/fetch-omeka.sh
+
+      - name: Static analysis against Omeka S (PHPStan)
+        if: ${{ !cancelled() }}
+        env:
+          OMEKA_PATH: ${{ github.workspace }}/.integration/omeka-s
+        run: composer analyse -- --memory-limit=1G
+
+  engine:
+    name: Engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests of the rooms and their data
+        if: ${{ !cancelled() }}
+        run: npm test
+
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+  browser:
+    name: Browser (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Install ${{ matrix.browser }}
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Build the engine
+        run: npm run build
+
+      - name: Browser tests
+        run: npm run test:browser -- --project=${{ matrix.browser }}
+
+      - name: Keep the report of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-report-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The module installed in the real application, with a database: what only Omeka decides.
+  omeka:
+    name: Omeka S ${{ matrix.omeka }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # What islam.zmo.de runs, and the newest release. They ship different Laminas releases.
+      matrix:
+        omeka: ['4.2.1', '4.3.0']
+    services:
+      # A throwaway database: these are no secrets.
+      db:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: omeka
+          MARIADB_USER: omeka
+          MARIADB_PASSWORD: omeka
+          MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      OMEKA_PATH: ${{ github.workspace }}/.integration/omeka-s
+      OMEKA_DB_NAME: omeka
+      OMEKA_DB_USER: omeka
+      OMEKA_DB_PASSWORD: omeka
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: mbstring, pdo_mysql, xml
+
+      - name: Download and verify Omeka S ${{ matrix.omeka }}
+        run: bash .github/scripts/fetch-omeka.sh ${{ matrix.omeka }}
+
+      # The folder's name is the module's namespace.
+      - name: Put the module in it
+        run: |
+          mkdir -p "$OMEKA_PATH/modules/IwacReadingRooms"
+          git archive HEAD | tar -x -C "$OMEKA_PATH/modules/IwacReadingRooms"
+
+      - name: Install it, and ask for its pages
+        run: php tests/omeka/render.php

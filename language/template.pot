@@ -1,0 +1,61 @@
+# IWAC Reading Rooms: translation template, written by scripts/strings.php.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: IWAC Reading Rooms\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language:\n"
+
+#: view/common/block-layout/iwac-reading-room.phtml
+msgid "A blue slip or tab marks what is in the collection: %1$d press clippings and %2$d complete issues."
+msgstr ""
+
+#: view/common/block-layout/iwac-reading-room.phtml
+msgid "Browse the list"
+msgstr ""
+
+#: src/Site/BlockLayout/ReadingRoom.php
+msgid "Choose a reading room for the block."
+msgstr ""
+
+#: view/common/block-layout/iwac-reading-room.phtml
+msgid "Enter the room"
+msgstr ""
+
+#: src/Site/BlockLayout/ReadingRoom.php
+msgid "Heading"
+msgstr ""
+
+#: src/Site/BlockLayout/ReadingRoom.php
+msgid "IWAC Reading Room"
+msgstr ""
+
+#: src/Site/BlockLayout/ReadingRoom.php
+msgid "Introduction"
+msgstr ""
+
+#: src/Site/BlockLayout/ReadingRoom.php
+msgid "Optional text between the heading and the room."
+msgstr ""
+
+#: src/Site/BlockLayout/ReadingRoom.php
+msgid "Printed above the room. Leave blank if the page already has one."
+msgstr ""
+
+#: src/Site/BlockLayout/ReadingRoom.php
+msgid "Reading room"
+msgstr ""
+
+#: view/common/block-layout/iwac-reading-room.phtml
+msgid "The room is in 3D, about %s MB. The list holds the same documents."
+msgstr ""
+
+#: view/iwac-reading-rooms/site/room/show.phtml
+msgid "The visit could not start. Reload the page to try again."
+msgstr ""
+
+#: view/iwac-reading-rooms/site/room/show.phtml
+msgid "This room needs JavaScript."
+msgstr ""

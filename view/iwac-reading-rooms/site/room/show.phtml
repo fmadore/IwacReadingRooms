@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * A reading room on a page of its own. The room fills the window, so this is the
+ * whole document: the theme's header and footer are not printed.
+ *
+ * asset/js/app.js replaces what is inside #app. What is printed there is what a
+ * search engine reads, and what is left when the script cannot run.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var \Omeka\Api\Representation\SiteRepresentation $site
+ * @var \IwacReadingRooms\Room\Room $room
+ * @var \IwacReadingRooms\Room\RoomPage $page
+ * @var bool $embedded inside the frame of the page block
+ * @var bool $list start with the list, without the drawing
+ */
+
+$lang = $page->language($this);
+$title = "{$room->title($lang)} – {$room->place($lang)}";
+$address = $page->url($this, $site, $room, true);
+$icon = $page->icon($this);
+$picture = $this->serverUrl($page->picture($this, $room, 'nuit'));
+$json = static fn (mixed $value): string => json_encode(
+    $value,
+    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP
+);
+?>
+<!DOCTYPE html>
+<html lang="<?php echo $lang; ?>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?php echo $this->escapeHtml("{$title} · {$site->title()}"); ?></title>
+<?php if ($icon !== '') : ?>
+<link rel="icon" href="<?php echo $this->escapeHtmlAttr($icon); ?>">
+<?php endif; ?>
+<?php if ($embedded) : ?>
+<meta name="robots" content="noindex">
+<?php else : ?>
+<meta name="description" content="<?php echo $this->escapeHtmlAttr($room->summary($lang)); ?>">
+<link rel="canonical" href="<?php echo $this->escapeHtmlAttr($address); ?>">
+<?php foreach ($page->alternates($this, $site, $room) as $hreflang => $href) : ?>
+<link rel="alternate" hreflang="<?php echo $hreflang; ?>" href="<?php echo $this->escapeHtmlAttr($href); ?>">
+<?php endforeach; ?>
+<meta property="og:type" content="website">
+<meta property="og:title" content="<?php echo $this->escapeHtmlAttr($title); ?>">
+<meta property="og:description" content="<?php echo $this->escapeHtmlAttr($room->summary($lang)); ?>">
+<meta property="og:url" content="<?php echo $this->escapeHtmlAttr($address); ?>">
+<meta property="og:site_name" content="<?php echo $this->escapeHtmlAttr($site->title()); ?>">
+<meta property="og:image" content="<?php echo $this->escapeHtmlAttr($picture); ?>">
+<meta name="twitter:card" content="summary_large_image">
+<?php endif; ?>
+<?php // The stylesheet asks for the fonts without a version: a preload must match it exactly, or they download twice. ?>
+<?php foreach (['besley-latin-800-normal', 'public-sans-latin-wght-normal'] as $font) : ?>
+<link rel="preload" href="<?php echo $this->escapeHtmlAttr($this->assetUrl("fonts/{$font}.woff2", 'IwacReadingRooms', false, false)); ?>" as="font" type="font/woff2" crossorigin>
+<?php endforeach; ?>
+<link rel="stylesheet" href="<?php echo $this->escapeHtmlAttr($this->assetUrl('css/room.css', 'IwacReadingRooms')); ?>">
+<style>
+.apercu {
+<?php foreach (['jour', 'nuit'] as $light) : ?>
+    --<?php echo $light; ?>: url(<?php echo $json($page->picture($this, $room, $light, false)); ?>);
+    --<?php echo $light; ?>-large: url(<?php echo $json($page->picture($this, $room, $light)); ?>);
+<?php endforeach; ?>
+}
+</style>
+<noscript><style>.fiche { visibility: visible !important; transform: none !important; } #premier-mot { display: none; }</style></noscript>
+<script>
+// The IWAC theme keeps a reader's choice of light or dark in this browser: follow it before anything is painted.
+try { const theme = localStorage.getItem('iwac-theme-preference'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch { /* the system's preference then decides */ }
+</script>
+<script type="application/json" id="settings"><?php echo $json($page->settings($this, $site, $room, $embedded, $list)); ?></script>
+<script type="module" src="<?php echo $this->escapeHtmlAttr($page->engine($this)); ?>" onerror="document.getElementById('app').classList.add('liste')"></script>
+</head>
+<body>
+<main class="app" id="app" data-arret="salle">
+<header class="tete">
+<h1<?php echo $embedded ? ' class="visuel"' : ''; ?>><?php echo $this->escapeHtml($room->title($lang)); ?></h1>
+<p class="lieu"><?php echo $this->escapeHtml($room->place($lang)); ?></p>
+</header>
+<div class="corps">
+<section class="salle"><div class="apercu"></div></section>
+<section class="fiche"><div class="contenu">
+<p class="chapo"><?php echo $this->escapeHtml($room->summary($lang)); ?></p>
+<p id="premier-mot"><?php echo $this->escapeHtml($this->translate('The visit could not start. Reload the page to try again.')); ?></p>
+<noscript><p><?php echo $this->escapeHtml($this->translate('This room needs JavaScript.')); ?></p></noscript>
+<p><a href="<?php echo $this->escapeHtmlAttr($site->siteUrl()); ?>"<?php echo $embedded ? ' target="_top"' : ''; ?>><?php echo $this->escapeHtml($site->title()); ?></a></p>
+</div></section>
+</div>
+</main>
+</body>
+</html>

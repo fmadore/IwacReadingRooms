@@ -1,0 +1,87 @@
+# IWAC Reading Rooms
+
+An Omeka S module that opens the [Islam West Africa Collection](https://islam.zmo.de/) by way of a room rather than a search box.
+
+![The room in Togo, in the evening: wooden cabinets of bound newspapers, a pile on a chair, a box of folders with blue tabs, a lamp lit at the back.](asset/rooms/togo/img/apercu-nuit-large.webp)
+
+Readers walk through a 3D reading room, pull out a bound volume or lift a loose newspaper from a pile, and come across what the collection has kept there: press clippings about Islam and Muslims, and Islamic periodicals. What brings two documents together is a binding, a shelf or a fall, not a keyword.
+
+The first room is in Togo. It holds 329 press clippings and 21 complete issues of the collection. The module is made for several: one folder each, one place each.
+
+## What it adds to a site
+
+- **A page for each room.** It fills the window. Readers walk with the mouse, a finger or the keyboard, by day or in the evening, and every document has an address they can share.
+- **A page block, *IWAC Reading Room*.** It shows a picture of the room and two ways in: the room, which opens inside the page (on its own page from a phone), and the list.
+- **The same visit as a list.** Everything in the room can be read without 3D: with a screen reader, on a slow connection, or on a machine that cannot draw it.
+
+It speaks French on a French site and English on any other.
+
+## Install
+
+Omeka S 4.2 or later, PHP 8.4 or later. No other module is needed.
+
+1. Take `IwacReadingRooms-X.Y.Z.zip` from the [releases](https://github.com/fmadore/IwacReadingRooms/releases). GitHub's own "Source code" archives have the wrong folder name and lack the built engine.
+2. Unpack it in Omeka's `modules/` folder. The folder must be called `IwacReadingRooms`.
+3. In the admin interface, open **Modules** and install *IWAC Reading Rooms*.
+
+It has no settings, creates no table and stores nothing. Remove it, and the only trace is an empty place where a page held its block.
+
+## Put a room in a page
+
+In **Sites → your site → Pages**, open a page and add the block **IWAC Reading Room**. Choose the room; a heading and an introduction are optional. The picture, the counts and the two links come from the room itself.
+
+A room also has an address of its own, whether or not a page shows it:
+
+| | |
+|---|---|
+| In English | `/s/{site}/reading-room/togo` |
+| In French | `/s/{site}/salle-de-lecture/togo` |
+| One document | add `#iwac-article-0012394`, the identifier in its record |
+| The list, without 3D | add `?list=1` |
+
+With [IWAC-SEO](https://github.com/fmadore/IWAC-SEO), these addresses lose their `/s/` like all the others, and links to records use the identifier.
+
+## What is real, what is assumed
+
+The rule on every page of the room: **what is printed and legible is in the collection; fine hatching stands for what it does not have; handwriting comes from the record.** Blue marks what the collection holds, and nothing else is blue except what is printed on the documents themselves.
+
+- **Real:** the clippings, the covers, the mastheads, and every title, date, page and signature.
+- **Assumed:** that *Togo-Presse* is bound by quarter, where a clipping sat on its page, the size of the smaller newspapers, and the stand that displays *Le Pacific*. The room says so itself, in its list.
+- **Not there:** no generated image, no imitated text. The furniture was modelled and its light computed.
+- **AI-written summaries** come from the records and carry the same mark as on the collection's site.
+
+The room was drawn after photographs of a real library. It is not a portrait: it brings into one space what several photographs show. The module does not name the library, and holds none of the photographs.
+
+## Where the documents come from
+
+The reader's browser asks the collection for each image when a document is opened, and cleans the paper on the spot. The module itself holds only two contact sheets of thumbnails: what one sees of the covers and the loose newspapers from across the room.
+
+So a file replaced in Omeka is replaced in the room, and a reader needs a connection to islam.zmo.de. Where the module runs on another Omeka, links lead to the collection's own site.
+
+The clippings, covers and mastheads belong to their publishers and authors. Each record gives its rights statement. The module's licence does not cover them.
+
+## Privacy
+
+No cookie and no tracker. The browser keeps two things, on the reader's own machine: the documents opened in each room, which the room's list offers to clear, and whether the reader prefers the list. The only server it calls, apart from the site's own, is islam.zmo.de.
+
+## Development
+
+```bash
+npm ci                 # the build and the browser tests
+npm run build          # asset/dist/, which is not committed; without it the pages load asset/js as it is
+npm run serve          # the room and the block at http://127.0.0.1:8140, without Omeka
+npm run verify         # everything a change to the engine must pass
+composer install       # PHPUnit, PHPStan and the coding standard
+```
+
+- [AGENTS.md](AGENTS.md): how the module is put together, and what must not break.
+- [docs/ROOMS.md](docs/ROOMS.md): how to add a room.
+- [CHANGELOG.md](CHANGELOG.md): what changed.
+
+## Related repositories
+
+[IWAC-theme](https://github.com/fmadore/IWAC-theme) (the design tokens the block and the page use), [IWAC-SEO](https://github.com/fmadore/IWAC-SEO), [IwacSearch](https://github.com/fmadore/IwacSearch), [IwacVisualizations](https://github.com/fmadore/IwacVisualizations).
+
+## Licence and citation
+
+GPL-3.0-or-later ([LICENSE](LICENSE)). [three.js](asset/lib/LICENSE-three.txt) is MIT; the fonts are under the SIL Open Font Licence, with their texts in [asset/fonts](asset/fonts). To cite the module, see [CITATION.cff](CITATION.cff).

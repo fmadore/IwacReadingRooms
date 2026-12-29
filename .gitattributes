@@ -1,0 +1,39 @@
+# Normalise line endings to LF in the repository (cross-platform consistency).
+* text=auto eol=lf
+
+# Binary assets: never normalise.
+*.png   binary
+*.jpg   binary
+*.webp  binary
+*.woff2 binary
+*.mo    binary
+*.mp3   binary
+*.ogg   binary
+*.wav   binary
+
+# What a reader of the diff need not see: written by a script, or minified by someone else.
+/asset/lib/three-*.min.js   linguist-vendored -diff
+/asset/rooms/*/data/*.json  linguist-generated -diff
+/tests/fixtures/*.html      linguist-generated
+
+# Left out of the release zip that .github/workflows/release.yml builds with git archive.
+# An Omeka installation needs Module.php, config/, src/, view/, asset/ and language/, and
+# composer.json for the licence; README, CHANGELOG, LICENSE and CITATION.cff go along so that
+# a copy without the repository still says what it is. The workflow checks the result.
+/.gitattributes        export-ignore
+/.gitignore            export-ignore
+/.editorconfig         export-ignore
+/.github               export-ignore
+/AGENTS.md             export-ignore
+/CLAUDE.md             export-ignore
+/docs                  export-ignore
+/tests                 export-ignore
+/tools                 export-ignore
+/scripts               export-ignore
+/package.json          export-ignore
+/package-lock.json     export-ignore
+/eslint.config.js      export-ignore
+/playwright.config.mjs export-ignore
+/phpcs.xml.dist        export-ignore
+/phpstan.neon.dist     export-ignore
+/phpunit.xml.dist      export-ignore

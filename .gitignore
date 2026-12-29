@@ -1,0 +1,23 @@
+# Built by npm run build, and by the release workflow
+/asset/dist/
+
+# Tools and what they leave behind
+/node_modules/
+/vendor/
+composer.lock
+.phpunit.cache/
+/test-results/
+/playwright-report/
+/.integration/
+
+# The workshop's own inputs: the scans, the photographs and the name of the place
+/tools/**/local/
+/tools/**/local.json
+/tools/**/target/
+__pycache__/
+
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

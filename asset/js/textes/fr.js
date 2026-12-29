@@ -1,0 +1,142 @@
+// Les mots de la page, en français. Mêmes clés que en.js : tests/js/words.test.mjs le vérifie.
+// Ce qui est propre à une salle est dans rooms/<salle>/mots.fr.js. Une fonction reçoit des nombres, des dates lues ou du texte déjà échappé.
+
+import { MOIS, espacer, dateCourte, dateLongue, jourSemaine, periode, nomVolume, numeroDit, nomNumero } from '../modele.js';
+
+const nombre = (n) => n.toLocaleString('fr-FR');
+const n = (x, un, plusieurs = `${un}s`) => `${nombre(x)} ${x > 1 ? plusieurs : un}`;
+const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const EN_LETTRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'];
+const liste = new Intl.ListFormat('fr', { type: 'conjunction' });
+const LANGUES = { Français: 'français', Anglais: 'anglais', Ewé: 'ewé', Kabyè: 'kabyè' };
+const FACE = { coupure: 'la coupure', page: 'la page', une: 'la une', couverture: 'la couverture' };
+const ENTIER = { coupure: 'les deux pages', page: 'toute la page', une: 'toute la une', couverture: 'toute la couverture' };
+
+export default {
+  nombre, majuscule, liste: (l) => liste.format(l),
+  espacer,
+
+  // les dates et les noms
+  dateCourte, dateLongue, jourSemaine, periode, nomVolume, numeroDit, nomNumero,
+  /** « Lundi 28 septembre 2015 », ou « Juillet 1996, jour non précisé » */
+  dateEntiere: (d) => (d.complete ? majuscule(`${jourSemaine(d)} ${dateLongue(d)}`) : `${majuscule(dateLongue(d))}, jour non précisé`),
+  jourDuVolume: (d) => (d.complete ? `${jourSemaine(d)} ${dateCourte(d)}` : `${dateCourte(d)}, jour non précisé`),
+  trimestres: ['janv.–mars', 'avr.–juin', 'juil.–sept.', 'oct.–déc.'],
+  mois: MOIS,
+  langue: (l) => LANGUES[l] || l.toLowerCase(),
+  enLangue: (l) => `en ${LANGUES[l] || l.toLowerCase()}`,
+
+  // compter
+  coupures: (x) => n(x, 'coupure'), numeros: (x) => n(x, 'numéro'), complets: (x) => n(x, 'numéro complet', 'numéros complets'), volumes: (x) => n(x, 'volume'), relies: (x) => n(x, 'volume relié', 'volumes reliés'), articles: (x) => n(x, 'article'), pages: (x) => n(x, 'page'),
+  aucuneCoupure: 'aucune coupure',
+  etendue: (volumes, de, a) => `${n(volumes, 'volume')}, de ${de} à ${a}`,
+  deA: (de, a) => `de ${de} à ${a}`, annees: (de, a) => `${de}-${a}`,
+
+  // la page et ses commandes
+  nomPage: 'Dans les rayonnages',
+  boutons: { liste: 'Liste', fiche: 'Fiche', fermer: 'Fermer', sans3d: 'Sans la 3D', avec3d: 'Avec la 3D', jour: 'Voir de jour', soir: 'Voir le soir', son: 'Son', reposer: 'Reposer', lire: 'Lire la fiche', notice: 'Ouvrir la notice', numero: 'Lire le numéro', sommaire: 'Sommaire', effacer: 'Effacer le parcours', agrandir: 'Agrandir' },
+  noms: { dessin: 'La salle en trois dimensions.', salle: 'La salle, dessinée', fiche: 'La liste', ou: 'Où vous êtes', deplacer: 'Se déplacer', tourneG: 'Tourner à gauche', tourneD: 'Tourner à droite', avant: 'Avancer', arriere: 'Reculer', fermer: 'Fermer', site: 'Retour à la Collection Islam Afrique de l’Ouest' },
+  attente: 'La salle se dessine…', arriveListe: 'La liste arrive…',
+  recu: (a, b) => { const mo = (x) => (x / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }); return `${mo(a)} Mo sur ${mo(b)}`; },
+  suite: (p) => `Suite, page ${p}`, retour: (p) => (p === 1 ? 'Retour à la une' : `Retour à la page ${p}`), pageDite: (p) => `Page ${p}.`,
+  voirDePres: (f) => `Voir ${FACE[f]} de près`, voirEntier: (f) => `Voir ${ENTIER[f]}`, entier: (f) => majuscule(ENTIER[f]),
+  /** Les deux boutons du voisin : [avant le mot, le mot, après]. Sur un petit écran, seul le mot reste. pas : « de devant », pour un journal d'une pile. */
+  cote: (quoi, sens, pas) => (quoi === 'journal' ? ['Journal ', pas[sens], ''] : [{ signet: 'Signet ', volume: 'Volume ', numero: 'Numéro ' }[quoi], sens ? 'suivant' : 'précédent', '']),
+  clavier: 'Se déplacer au clavier',
+  clavierTexte: ['Debout : flèches haut et bas pour avancer et reculer, gauche et droite pour tourner ; Q et D (ou A et D) pour faire un pas de côté ; Maj avec haut ou bas pour lever ou baisser les yeux ; Entrée pour prendre ce qui est au centre de l’image.', 'Un document en main : flèches gauche et droite pour passer au voisin, Entrée pour voir de près une une ou une coupure, puis les flèches pour la parcourir, Échap pour revenir en arrière.'],
+  autresSalles: 'Autres salles',
+  pied: (lien, etat) => `Données publiques de la ${lien}, ${etat}, licence CC BY-NC-SA 4.0 ; les unes, les coupures et les logos restent sous droit d’auteur.`,
+  collection: 'Collection Islam Afrique de l’Ouest',
+  nouvelOnglet: 'nouvel onglet',
+
+  // des mots brefs en haut de l'image, et ce qui n'a pas marché
+  glisser: 'Glissez pour parcourir la page.',
+  sansRepere: 'Aucun repère bleu ici : hors collection.',
+  lumiereChange: 'La lumière change…', lumiereRate: 'La lumière n’a pas pu changer. Réessayez dans un instant.',
+  sonRate: 'Ce navigateur n’a pas pu ouvrir le son.',
+  listeRate: 'La liste n’a pas pu être chargée. Rechargez la page pour réessayer.', dessinAttend: 'Le dessin attend la liste.',
+  dessinRate: 'Ce navigateur ne peut pas dessiner la salle. La liste contient tout.',
+  dessinCoupe: 'Le dessin s’est interrompu. La liste reste entière ; rechargez la page pour retrouver la salle.',
+  allee: 'L’allée.',
+
+  // la liste de la salle
+  salle: 'La salle',
+  chapo: (coupures, numeros, periodiques) => `Un signet ou un onglet bleu marque ce qui est dans la Collection Islam Afrique de l’Ouest : ${n(coupures, 'coupure')} sur l’islam et les musulmans, et ${n(numeros, 'numéro complet', 'numéros complets')} ${periodiques > 1 ? `de ${EN_LETTRES[periodiques] || periodiques} périodiques islamiques` : 'd’un périodique islamique'}. Le reste n’y est pas.`,
+  onYTrouve: (l) => `On y trouve ${l}.`,
+  vraiSuppose: 'Ce qui est vrai, ce qui est supposé', vrai: 'Vrai', suppose: 'Supposé', manque: 'Ce qui n’est pas dans cette salle',
+  parcours: (x) => `Votre parcours : ${n(x, 'document ouvert', 'documents ouverts')}`,
+
+  // un titre
+  titreAbsent: 'La collection n’en a retenu aucun article. Ces années sont là parce que la salle les contient.',
+  anneesLues: (l) => `Années lues sur l’étiquette : ${l}.`,
+  titreVrac: (k, coupures, isoles) => `${n(k, 'numéro')}, ${n(coupures, 'coupure')} dans la collection. ${k > 1 ? (isoles ? 'Ces numéros ne sont pas reliés, et chacun s’est perdu de son côté.' : 'Ces numéros ne sont pas reliés : ils sont mêlés à d’autres titres.') : 'Ce numéro n’est pas relié, et il s’est perdu loin des autres.'}`,
+  titreRelie: (volumes, coupures, de, a) => `${n(volumes, 'volume relié', 'volumes reliés')}, ${n(coupures, 'coupure')} dans la collection, de ${de} à ${a}.`,
+  tableau: 'Un trait bleu par coupure, à sa date dans le trimestre. Une case vide : aucune coupure dans la collection.', annee: 'Année',
+  lacune: (x, origine) => `Aucune coupure d’ici. La collection en a ${nombre(x)}, ${origine}.`, lesVoir: 'Les voir', lacuneVide: 'Aucune coupure dans la collection.', entreAnnees: 'à',
+  autresTitres: 'Autres titres de la salle',
+  range: (r, coupures) => (r === 'absent' ? 'Hors collection' : `${r === 'relie' ? 'Relié' : 'Pêle-mêle'}, ${n(coupures, 'coupure')}`),
+
+  // une pile, un volume
+  isole: (ou, presse) => `Un numéro ${presse}, posé ${ou}. Rien ne dit pourquoi il est là. Dans le dessin, il faut marcher jusque-là pour le voir.`,
+  enTas: (k, titres, ordre, presse) => `${n(k, 'numéro')} ${presse}${titres > 1 ? `, ${titres} titres mêlés` : ''}. La collection n’a que quelques numéros de chacun de ces journaux. Rien ne les classe : les voici ${ordre}.`,
+  joursSans: (x) => `${n(x, 'jour')} sans coupure dans la collection`,
+  dansCeVolume: (k) => `${k > 1 ? `${nombre(k)} coupures dans ce volume.` : 'Une seule coupure dans ce volume.'} Entre les signets se trouve tout ce que le journal a publié et que la collection n’a pas retenu.`,
+  pourquoiEnsemble: 'Pourquoi ces coupures sont-elles ensemble ?', pourquoiEnsembleTexte: 'Parce qu’elles ont paru le même trimestre, dans le même journal. C’est le relieur qui les rapproche, pas un sujet ni un mot-clé.',
+  memeMeuble: 'Sur le même meuble', volumePrecedent: 'Volume précédent', volumeSuivant: 'Volume suivant',
+
+  // une coupure
+  dejaOuverte: 'déjà ouverte', dejaOuvert: 'déjà ouvert',
+  journal: 'Journal', signature: 'Signature', langueTitre: 'Langue', pageTitre: (k) => (k > 1 ? 'Pages' : 'Page'), rangement: 'Rangement',
+  signetSur: (i, k) => `signet ${i} sur ${k}`,
+  tableVrac: 'Sur la table, tout ce qui se lit est vrai : imprimé, c’est la coupure, numérisée ; écrit à la main, c’est ce que dit la notice. Les hachures tiennent la place du reste du journal.',
+  tableVolume: (logo, page) => `Sur la table, la coupure est la vraie, numérisée${logo ? ', et le logo est celui du journal' : ''}. ${page ? 'La date et la page viennent de la notice ; sa place dans la page est supposée.' : 'La date vient de la notice, qui ne dit pas la page.'} Les hachures tiennent la place de ce que la collection n’a pas.`,
+  premiereCoupure: 'La coupure est la vraie ; sa place dans la page est supposée. Les hachures remplacent ce que la collection n’a pas.',
+  coupureAttendue: { arrive: ['La coupure arrive…'], ratee: ['La coupure n’a pas pu arriver.', 'Sa notice la montre.'] },
+  altCoupure: (t) => `La coupure, numérisée. Titre : « ${t} ».`,
+  legende: (page, derniere) => `${page ? `Page ${page}, coupure numérisée.` : 'Coupure numérisée.'}${derniere ? ' La notice la montre telle qu’elle a été numérisée.' : ''}`,
+  resumeIA: 'Résumé généré par IA', resumeAutreLangue: '', sansResume: 'Pas de résumé pour cette coupure.',
+  memeNumero: 'Dans le même numéro', memeJour: 'Le même jour, dans le même journal', aLaUne: 'à la une', aLaPage: (p) => `page ${p}`,
+  juste: 'Juste à côté', leMemeJour: 'Le même jour', plusTot: (j, d) => `${n(j, 'jour')} plus tôt, ${d}`, plusTard: (j, d) => `${n(j, 'jour')} plus tard, ${d}`, sensDe: (s, t) => `${majuscule(s)} : ${t}`,
+  motsCles: 'Mots-clés de la notice', sansMotCle: (vrac) => `Aucun mot-clé dans la notice : un filtre par sujet laisse cette coupure de côté, ${vrac ? 'la pile' : 'le volume'} la garde à sa place.`, lieux: 'Lieux',
+  droitsCoupure: (code, lien) => `La coupure reste sous droit d’auteur, ${{ 'InC-RUU': 'titulaires introuvables ou non identifiés', 'InC-EDU': 'utilisation à des fins pédagogiques autorisée' }[code]} (${lien}).`,
+
+  // un numéro entier
+  numeroEntier: 'Ici la collection garde tout le numéro, pas des coupures.', aussi: 'Aussi dans la salle',
+  altUne: (f, du, numero, date, une) => `${majuscule(FACE[f])} ${du}, ${numero}${date ? `, ${date}` : ''}. Titre principal : « ${une} ».`,
+  accroche: (f) => (f === 'une' ? 'À la une' : 'En couverture'), sommaire: (k) => `Sommaire : ${n(k, 'article')}`, sommaireIA: 'Relevé et résumés générés par IA', sommaireLangue: '',
+  pagesCourt: (l) => `p. ${l}`, memePile: 'Dans la même pile', numeroVoisin: (sens, numero, date) => `Numéro ${sens < 0 ? 'précédent' : 'suivant'}, ${numero ? `n° ${numero}, ` : ''}${date}`,
+  droitsNumero: (f, cachet, code, lien) => `${f === 'une' ? 'La première page est l’originale, numérisée puis redressée' : 'La couverture est l’originale, numérisée puis redressée'}${cachet ? ' ; le texte du cachet y est estompé' : ''}. Elle reste sous droit d’auteur, ${{ 'InC-RUU': 'titulaires introuvables ou non identifiés', 'InC-EDU': 'utilisation à des fins pédagogiques autorisée' }[code]} (${lien}).`,
+
+  /** Le cartel posé sur l'image quand la fiche est fermée : [titre, ce que c'est, ce que l'on peut faire]. doigt : l'écran est tactile. */
+  cartels: {
+    entree: (coupures, numeros, doigt, petit) => (petit ? ['Suivez les repères bleus', 'Le bleu marque ce qui est dans la collection.', 'Glissez pour regarder autour. Touchez le sol ou un journal pour avancer.']
+      : ['Suivez les repères bleus', `Un signet ou un onglet bleu marque ce qui est dans la collection : ${n(coupures, 'coupure')} et ${n(numeros, 'numéro complet', 'numéros complets')}.`, `${doigt ? 'Touchez' : 'Cliquez sur'} le sol pour marcher, ${doigt ? '' : 'sur '}un meuble ou une pile pour vous en approcher. Glissez pour regarder autour.`]),
+    relie: (volumes, coupures, de, a) => [`${n(volumes, 'volume relié', 'volumes reliés')}, ${n(coupures, 'coupure')} en bleu, de ${de} à ${a}.`, 'Tirez un volume, ou ouvrez-le à un signet.'],
+    absent: (de, a) => `De ${de} à ${a}. La collection n’en a retenu aucun article.`,
+    vrac: (k) => `${n(k, 'numéro')}, ${k > 1 ? 'soulevés de leurs piles' : 'soulevé de sa pile'}.`,
+    isole: 'Prenez-le.', tas: (k, presse) => [`${n(k, 'numéro')} ${presse}, titres mêlés.`, 'Prenez-en un.'],
+    volume: (k, doigt) => `${n(k, 'coupure')}. ${doigt ? 'Touchez' : 'Cliquez sur'} un signet pour ouvrir le volume à cette date.`,
+    numero: (date, pages, articles) => `${date ? `${majuscule(date)}. ` : ''}${n(pages, 'page')}, ${n(articles, 'article')} au sommaire.`,
+    approcher: (f, doigt) => `${doigt ? 'Touchez' : 'Cliquez sur'} ${FACE[f]} pour la voir de près.`,
+  },
+
+  /** Ce que dit le pointeur : [quoi, et encore]. */
+  bulles: {
+    relie: (volumes, coupures) => `${n(volumes, 'volume')}, ${n(coupures, 'coupure')}`, hors: 'hors collection', tas: (k, presse) => `${n(k, 'numéro')} ${presse}`, periodique: (k, genre) => `${n(k, 'numéro complet', 'numéros complets')} ${genre}`,
+    ouvrir: ['Ouvrir le volume', 'au premier signet'], interrupteur: 'L’interrupteur', versJour: 'voir la salle de jour', versNuit: 'voir la salle le soir', signetPrecedent: 'Signet précédent', signetSuivant: 'Signet suivant',
+  },
+
+  /** Ce que montre le dessin, en mots, pour qui ne le voit pas, et ce que l'on peut y faire. */
+  dessin: {
+    relie: (nom) => `Les volumes de ${nom} sur leur meuble, couchés les uns sur les autres. Des signets bleus dépassent des tranches.`,
+    absent: (nom) => `Le meuble de ${nom}, sans aucun signet bleu.`, vrac: (nom) => `La salle. Les numéros de ${nom} dépassent de leur pile.`,
+    isole: (lieu, titre, date) => `${lieu} : ${titre}, ${date}. Un signet bleu en dépasse.`, tas: (lieu, k) => `${lieu} : des journaux pliés, en désordre. Un signet bleu dépasse de ${k} d’entre eux.`,
+    volume: (nom, k) => `Le volume ${nom}, posé fermé sur la table. ${n(k, 'signet bleu dépasse', 'signets bleus dépassent')} de sa tranche.`,
+    journal: (titre, date, ouvert) => `${titre}, ${date}, ${ouvert ? 'ouvert' : 'plié'} sur la table`, volumeOuvert: (nom, date) => `Le volume ${nom}, ouvert au ${date}`,
+    coupure: (ou, page, suite, autres) => `${ou}${page ? `, ${page === 1 ? 'à la une' : `à la page ${page}`}` : ''}. ${suite ? 'La suite de la coupure, numérisée, est' : 'La coupure, numérisée, est'} entre deux crochets bleus.${autres ? ` On y voit aussi ${autres > 1 ? `${autres} autres coupures` : 'une autre coupure'} du même jour.` : ''}`,
+    numero: (nom, une, avant, apres) => `${nom}, fermé, posé sur la table, un signet bleu à la tête. Titre principal : « ${une} ».${avant ? ' À gauche, la pile des numéros d’avant.' : ''}${apres ? ' À droite, celle des numéros d’après.' : ''}`,
+    dePres: 'Vue de près. Flèches : parcourir la page. Entrée ou Échap : la revoir en entier.',
+    enMain: (f) => `Flèches gauche et droite : le voisin. ${f ? `Entrée : voir ${FACE[f]} de près. ` : ''}Échap : reposer.`,
+    debout: 'Flèches : marcher et tourner. Entrée : prendre ce qui est au centre. La liste, plus haut, contient la même chose.',
+  },
+};

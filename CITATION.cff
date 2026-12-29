@@ -1,0 +1,36 @@
+# Citation metadata, in Citation File Format 1.2.0: https://citation-file-format.github.io/
+# GitHub reads it for "Cite this repository". Keep `version` and `date-released` in step with
+# config/module.ini and the newest release in CHANGELOG.md; .github/scripts/check-version.sh checks the version.
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "IWAC Reading Rooms: walkable 3D reading rooms for an Omeka S collection"
+abstract: >-
+  An Omeka S module that opens the Islam West Africa Collection (IWAC) by way of
+  a room rather than a search box. Visitors walk through a reading room inspired
+  by photographs of real libraries, pull out a bound volume or lift a loose
+  newspaper from a pile, and come across the collection's press clippings and
+  Islamic periodicals where a shelf has put them. Blue paper marks what the
+  collection holds; hatching stands for what it lacks. The same visit exists as
+  a plain list, in French and in English, and one installation can hold several
+  rooms.
+type: software
+authors:
+  - family-names: Madore
+    given-names: Frédérick
+    orcid: "https://orcid.org/0000-0003-0959-2092"
+    affiliation: "University of Bayreuth"
+version: "0.1.0"
+date-released: "2026-12-29"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/fmadore/IwacReadingRooms"
+url: "https://islam.zmo.de/"
+keywords:
+  - Omeka S
+  - digital humanities
+  - serendipity
+  - virtual reading room
+  - three.js
+  - newspapers
+  - Islam in West Africa
+  - Islam West Africa Collection
+  - Togo

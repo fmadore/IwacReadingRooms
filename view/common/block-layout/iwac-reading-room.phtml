@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * A reading room in a site page: its picture, by day or in the evening like the
+ * page, and two ways in. asset/js/block.js opens the room in this place; without
+ * it, or on a small screen, the first link leads to the room's own page. The
+ * second always does: the same documents as a list, without the drawing.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var \Omeka\Api\Representation\SiteRepresentation $site
+ * @var \IwacReadingRooms\Room\Room $room
+ * @var \IwacReadingRooms\Room\RoomPage $page
+ * @var string $heading
+ * @var string $introduction purified when the page was saved
+ */
+
+$lang = $page->language($this);
+$address = $page->url($this, $site, $room);
+?>
+<section class="iwac-reading-room" data-embed="<?php echo $this->escapeHtmlAttr("{$address}?embed=1"); ?>" data-title="<?php echo $this->escapeHtmlAttr($room->place($lang)); ?>">
+    <?php if ($heading !== '') : ?>
+    <h2 class="iwac-reading-room__heading"><?php echo $this->escapeHtml($heading); ?></h2>
+    <?php endif; ?>
+    <?php if ($introduction !== '') : ?>
+    <div class="iwac-reading-room__introduction"><?php echo $introduction; ?></div>
+    <?php endif; ?>
+    <div class="iwac-reading-room__stage">
+        <?php foreach (['jour' => 'day', 'nuit' => 'evening'] as $light => $name) : ?>
+        <img class="iwac-reading-room__picture iwac-reading-room__picture--<?php echo $name; ?>" src="<?php echo $this->escapeHtmlAttr($page->picture($this, $room, $light)); ?>" alt="" loading="lazy" decoding="async">
+        <?php endforeach; ?>
+        <div class="iwac-reading-room__card">
+            <p class="iwac-reading-room__place"><?php echo $this->escapeHtml($room->place($lang)); ?></p>
+            <p class="iwac-reading-room__teaser"><?php echo $this->escapeHtml($room->teaser($lang)); ?></p>
+            <p class="iwac-reading-room__summary"><?php echo $this->escapeHtml(sprintf(
+                $this->translate('A blue slip or tab marks what is in the collection: %1$d press clippings and %2$d complete issues.'),
+                $room->clippings,
+                $room->issues
+            )); ?></p>
+            <p class="iwac-reading-room__ways">
+                <a class="iwac-reading-room__enter" href="<?php echo $this->escapeHtmlAttr($address); ?>"><?php echo $this->escapeHtml($this->translate('Enter the room')); ?></a>
+                <a class="iwac-reading-room__list" href="<?php echo $this->escapeHtmlAttr("{$address}?list=1"); ?>"><?php echo $this->escapeHtml($this->translate('Browse the list')); ?></a>
+            </p>
+            <p class="iwac-reading-room__note"><?php echo $this->escapeHtml(sprintf(
+                $this->translate('The room is in 3D, about %s MB. The list holds the same documents.'),
+                number_format($room->megabytes, 0, $lang === 'fr' ? ',' : '.', '')
+            )); ?></p>
+        </div>
+    </div>
+</section>

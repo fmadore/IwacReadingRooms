@@ -1,0 +1,201 @@
+/* The reading-room page block. Colours, type and spacing are the IWAC theme's tokens; each fallback is that
+   token's light value, for a site with another theme. The room itself has its own stylesheet, room.css. */
+
+.iwac-reading-room__stage,
+.iwac-reading-room__stage * {
+    box-sizing: border-box;
+}
+
+.iwac-reading-room__heading {
+    margin: 0 0 var(--space-4, 1rem);
+}
+
+.iwac-reading-room__introduction {
+    max-width: 44rem;
+    margin-bottom: var(--space-5, 1.25rem);
+}
+
+.iwac-reading-room__introduction > :first-child {
+    margin-top: 0;
+}
+
+.iwac-reading-room__introduction > :last-child {
+    margin-bottom: 0;
+}
+
+/* Tall enough to walk in, short enough to leave some page around it: a reader must be able to scroll past. */
+.iwac-reading-room__stage {
+    position: relative;
+    display: grid;
+    align-items: start;
+    height: clamp(26rem, 78vh, 46rem);
+    overflow: hidden;
+    border: 1px solid var(--border-strong, #aeb1b7);
+    background: var(--surface-sunken, #f4f1ef);
+}
+
+.iwac-reading-room__picture,
+.iwac-reading-room__frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: 0;
+}
+
+.iwac-reading-room__picture {
+    object-fit: cover;
+}
+
+/* The room follows the page: by day on a light page, in the evening on a dark one. */
+.iwac-reading-room__picture--evening {
+    display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    body:not([data-theme="light"]) .iwac-reading-room__picture--day {
+        display: none;
+    }
+
+    body:not([data-theme="light"]) .iwac-reading-room__picture--evening {
+        display: block;
+    }
+}
+
+body[data-theme="dark"] .iwac-reading-room__picture--day {
+    display: none;
+}
+
+body[data-theme="dark"] .iwac-reading-room__picture--evening {
+    display: block;
+}
+
+.iwac-reading-room__card {
+    position: relative;
+    max-width: 27rem;
+    margin: clamp(var(--space-3, 0.75rem), 2.5vw, var(--space-6, 1.5rem));
+    padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
+    border: 1px solid var(--border-strong, #aeb1b7);
+    background: var(--surface, #fdfcfb);
+    color: var(--ink, #13161c);
+}
+
+.iwac-reading-room__card p {
+    margin: 0;
+}
+
+.iwac-reading-room__card p + p {
+    margin-top: var(--space-3, 0.75rem);
+}
+
+.iwac-reading-room__place {
+    font-family: var(--font-headings, "Besley", "Source Serif 4", Georgia, "Times New Roman", serif);
+    font-size: var(--text-xl, 1.5rem);
+    font-weight: 800;
+    line-height: var(--line-height-tight, 1.25);
+    letter-spacing: var(--tracking-display, -0.01em);
+    color: var(--ink-strong, #05070c);
+    text-wrap: balance;
+}
+
+.iwac-reading-room__teaser {
+    font-size: var(--text-base, 1rem);
+    line-height: var(--line-height-normal, 1.5);
+    text-wrap: pretty;
+}
+
+.iwac-reading-room__summary {
+    font-size: var(--text-sm, 0.9375rem);
+    line-height: var(--line-height-normal, 1.5);
+}
+
+.iwac-reading-room__ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+}
+
+.iwac-reading-room__enter,
+.iwac-reading-room__list {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-control-lg, 2.75rem);
+    font-family: var(--font-body, "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif);
+    font-size: var(--text-sm, 0.9375rem);
+    font-weight: 600;
+}
+
+/* `:any-link` behind the block's own class: a theme that colours every link (`a:link`, `.dark a:visited`) must not
+   repaint the button. Omeka's default theme printed its label dark red on blue. */
+.iwac-reading-room a.iwac-reading-room__enter:any-link {
+    padding: var(--space-2, 0.5rem) var(--space-5, 1.25rem);
+    background: var(--primary, #18298d);
+    color: var(--ink-on-primary, #ffffff);
+    text-decoration: none;
+}
+
+.iwac-reading-room a.iwac-reading-room__list:any-link {
+    color: var(--primary, #18298d);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.iwac-reading-room a.iwac-reading-room__enter:hover {
+    background: var(--primary-hover, #132278);
+    color: var(--ink-on-primary, #ffffff);
+    text-decoration: underline;
+}
+
+.iwac-reading-room a.iwac-reading-room__list:hover {
+    color: var(--primary-hover, #132278);
+    text-decoration-thickness: 2px;
+}
+
+.iwac-reading-room__enter:focus-visible,
+.iwac-reading-room__list:focus-visible {
+    outline: var(--focus-outline, 2px solid #18298d);
+    outline-offset: 3px;
+}
+
+.iwac-reading-room__note {
+    font-size: var(--text-xs, 0.8125rem);
+    line-height: var(--line-height-snug, 1.4);
+    color: var(--ink-light, #3f4349);
+}
+
+/* On a small screen the link opens the room's own page: the picture stands above the card, which takes its full width. */
+@media (max-width: 767px) {
+    .iwac-reading-room__stage {
+        height: auto;
+        grid-template-rows: clamp(11rem, 52vw, 20rem) auto;
+    }
+
+    .iwac-reading-room__picture {
+        position: static;
+        grid-row: 1;
+        min-height: 0;
+    }
+
+    .iwac-reading-room__card {
+        grid-row: 2;
+        max-width: none;
+        margin: 0;
+        border-width: 1px 0 0;
+    }
+}
+
+/* Forced colours drop the button's fill: an outline keeps its shape. */
+@media (forced-colors: active) {
+    .iwac-reading-room__enter {
+        border: 1px solid LinkText;
+    }
+}
+
+@media print {
+    .iwac-reading-room__stage {
+        height: auto;
+        min-height: 18rem;
+    }
+}
