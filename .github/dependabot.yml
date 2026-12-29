@@ -1,6 +1,6 @@
 # Dependabot watches the action pins of the workflows and the development tools of
 # package.json and composer.json. The module ships none of them: three.js is a file of
-# asset/lib, updated by hand (docs/ROOMS.md), and Omeka provides the PHP libraries.
+# asset/lib, updated by hand (tools/three.mjs), and Omeka provides the PHP libraries.
 #
 # Cooldown: a release is proposed only once it is five days old, as in the other IWAC
 # repositories. A compromised or broken publish is usually yanked within days.

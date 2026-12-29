@@ -62,7 +62,7 @@ def main():
 
     for c in clippings:
         found, pieces = images(c), {}
-        for k, *_ in c['m']:
+        for k in [p[0] for p in c['m']] if c.get('m') else range(1, len(found) + 1):   # not measured yet: every image it has
             if k > len(found):
                 missing.append(f"{c['f']} piece {k}"); continue
             m = found[k - 1]; piece = {'m': m['o:id'], 'h': file_name(m)}

@@ -16,11 +16,11 @@ exists as a list.
 | `asset/js/` | the engine: plain ES modules, in French, with three.js |
 | `asset/css/` | `room.css` for the page, `block.css` for the block |
 | `asset/rooms/<id>/` | a room: its definition, words, data, light, materials. Everything the engine must not know |
-| `asset/lib/` | three.js, a bundle of the classes the engine uses |
+| `asset/lib/` | three.js, a bundle of the classes the engine uses. `tools/three.mjs` makes it |
 | `asset/dist/` | built by `npm run build`, not committed |
 | `scripts/` | the build, the translation catalogue, the test pages |
 | `tests/` | `php/`, `js/`, `browser/`, `omeka/` (a real Omeka), `phpstan/`, `fixtures/` |
-| `tools/` | what makes a room's data. Never shipped |
+| `tools/` | what makes a room: `make_sources.py`, `previews.mjs`, `weights.mjs`, and the [workshop](tools/workshop/README.md) for its furniture, materials, light and documents. Never shipped |
 
 ## Rules of the rooms
 
@@ -63,7 +63,7 @@ composer install && composer test && composer lint && composer analyse
 | `view/` or `src/` | `npm run fixtures`, `composer test`, `composer lint`, `composer analyse`, `tests/omeka/render.php` | `tests/fixtures/` |
 | a string in PHP | translate it in `language/fr.po`, then `npm run strings` | `language/` |
 | `asset/js/` or `asset/css/` | `npm run verify` | |
-| a file of a room | `npm test`, which recounts the weights in `definition.js` | |
+| a file of a room | `node tools/weights.mjs <room>`, `npm test` | |
 | anything a visitor or an administrator can see | | a line in `CHANGELOG.md` |
 
 PHPStan reads the real Omeka: set `OMEKA_PATH` to an unpacked release (`.github/scripts/fetch-omeka.sh` fetches the

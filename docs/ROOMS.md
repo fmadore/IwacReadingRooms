@@ -19,14 +19,18 @@ Before the files, two decisions belong to the curator:
 | `definition.js` | what the engine reads: titles, piles, periodicals, furniture, light. It imports nothing | hand |
 | `mots.fr.js`, `mots.en.js` | the room's words, with the same keys | hand |
 | `sources.json` | where the collection keeps the image of each document, and how to straighten it | `tools/make_sources.py` |
-| `data/clippings.json`, `data/issues.json` | the documents, from their public records | a script |
-| `data/summaries.fr.json`, `data/summaries.en.json` | their summaries, by identifier | a script |
+| `data/clippings.json`, `data/issues.json` | the documents, from their public records | `construire.py` |
+| `data/summaries.fr.json`, `data/summaries.en.json` | their summaries, by identifier | `resumes.py` |
 | `data/stops.json` | where the camera stands at each stop | hand |
-| `data/piles.json` | which clipping is in which pile | the room's script |
-| `data/salle.json`, `data/salle.png` | the geometry, and everything placed in it | the room's script |
-| `data/lumiere-jour.png`, `data/lumiere-nuit.png` | the light on every vertex, by day and in the evening | the light calculator |
-| `data/matieres.json`, `img/*.webp` | the materials, the light on floor and walls, the waiting pictures, the two contact sheets | scripts |
-| `logos/` | the mastheads the collection has. None is redrawn | hand |
+| `data/piles.json` | which clipping is in which pile | `salle.py`, `cuire.py` |
+| `data/salle.json`, `data/salle.png` | the geometry, and everything placed in it | `salle.py`, `cuire.py` |
+| `data/lumiere-jour.png`, `data/lumiere-nuit.png` | the light on every vertex, by day and in the evening | `cuire.py`, `lumiere/` |
+| `data/matieres.json` | how each material shines, and how large its picture is | hand |
+| `img/*.webp` | the materials, the light on floor and walls, the two contact sheets; `apercu-*`, the waiting pictures | the workshop; `tools/previews.mjs` |
+| `logos/` | the mastheads the collection has. None is redrawn | `logos.py` |
+
+The scripts are in [tools/workshop](../tools/workshop/README.md). They made the Togo room and still say so: start a second room from a copy
+of `salle.py`.
 
 `npm test` opens every room it finds and checks that these files agree: counts, weights, words in both languages, an image
 for every document, an object for every document and a document for every object.
@@ -85,5 +89,5 @@ of a newspaper there.
 2. The plan on paper: what is where, and why. Name the assumptions; they go in `mots.*.js` under `suppose`.
 3. The geometry with a quick light, and pictures of it. Correct this before anything else: every later step depends on it.
 4. The final light, for day and evening together.
-5. The words, in French first. Then `sources.json`, the waiting pictures, the weights.
+5. The words, in French first. Then `sources.json`, the waiting pictures (`tools/previews.mjs`), the weights (`tools/weights.mjs`).
 6. `npm run verify`, then pictures in both lights at three sizes, then readers.

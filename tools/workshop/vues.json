@@ -1,0 +1,9 @@
+{
+  "spp": 16, "expo": 2.6, "taille": [605, 454], "dehors": [0.86, 0.94, 1.0], "emet": 9.0, "ciel": [0.7, 0.8, 1.0], "cielforce": 0.0,
+  "lumieres": [{"type": "soleil", "dir": [-0.70, -0.52, -0.49], "force": 26, "couleur": [1.0, 0.80, 0.56], "angle": 0.012}],
+  "vues": [
+    {"nom": "entree", "oeil": [96, 150, 222], "vise": [6, 118, 20], "champ": 50},
+    {"nom": "togo", "oeil": [-70, 128, 150], "vise": [-158, 104, -60], "champ": 48},
+    {"nom": "sol", "oeil": [20, 120, -10], "vise": [58, 8, -112], "champ": 46}
+  ]
+}
