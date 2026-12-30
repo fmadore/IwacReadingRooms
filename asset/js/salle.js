@@ -269,6 +269,18 @@ export class Salle {
     this.matieres.sol.uniforms.uLum.value = l.sol; this.matieres.pan.uniforms.uLum.value = l.murs; this.commun.uSondes.value = l.sondes;
   }
 
+  /** La lumière que reçoit une feuille posée là, d'après les relevés qui éclairent la table : le calcul de « sonder » et de « serrer », dans matieres.js. */
+  clarteA(x, z) {
+    const { uSx, uSz, uSondes } = this.commun;
+    if (!uSondes.value) return 1; // les relevés arrivent après la première image
+    const { data, width } = uSondes.value.image, ou = (v, { x: de, y: pas, z: n }) => Math.min(Math.max((v - de) / pas, 0), n - 1.001);
+    const gx = ou(x, uSx.value), gz = ou(z, uSz.value), i = Math.floor(gx), k = Math.floor(gz), s = gx - i, t = gz - k;
+    const lire = (a, b) => { let c = 0; for (let d = 0; d < 6; d++) { const j = (b * width + a * 6 + d) * 4; c += (0.2126 * data[j] + 0.7152 * data[j + 1] + 0.0722 * data[j + 2]) * (0.32 / 6 + (d === 1 ? 0.68 : 0)); } return c; };
+    const y = (lire(i, k) * (1 - s) + lire(i + 1, k) * s) * (1 - t) + (lire(i, k + 1) * (1 - s) + lire(i + 1, k + 1) * s) * t;
+    const { x: seuil, y: part } = this.commun.uPic.value;
+    return y > seuil ? seuil + (y - seuil) * part : y;
+  }
+
   /** Déplace un objet de quelques centimètres, ou le retire (present = false). vif : de 0 à 1, plus clair sous la main. */
   deplacer(i, x, y, z, present = true, vif = 0) {
     const k = (i + 1) * 4;

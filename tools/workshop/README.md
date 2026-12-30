@@ -25,6 +25,7 @@ Nothing here is needed to run the module or to change its engine. You need it to
 | `salle.py`, with `objets.py` and `geo.py` | `data/clippings.json`, `issues.json`, `stops.json` | `local/salle.npz`, `local/salle.json` |
 | `lumiere/` (Rust) | what `cuire.py` hands it | the light on every point |
 | `cuire.py` | `local/salle.*`, `local/mat/`, `data/stops.json`, `data/matieres.json` | `data/salle.{png,json}`, `data/piles.json`, `data/lumiere-*.png`, `img/lumiere-*.webp`, `img/contacts.webp` |
+| `sondes.py` | `data/salle.json` | the same, where a light reading taken inside a book gets the light of its neighbours. `cuire.py` calls it |
 | `rendre.py` | `local/salle.npz` | a picture of the room by Blender, to judge the furniture before the light is computed |
 
 `chemins.py` says where things are, `reseau.py` how to ask the collection's site: one request at a time.

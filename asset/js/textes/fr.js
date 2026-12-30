@@ -35,7 +35,7 @@ export default {
   // la page et ses commandes
   nomPage: 'Dans les rayonnages',
   boutons: { liste: 'Liste', fiche: 'Fiche', fermer: 'Fermer', sans3d: 'Sans la 3D', avec3d: 'Avec la 3D', jour: 'Voir de jour', soir: 'Voir le soir', son: 'Son', reposer: 'Reposer', lire: 'Lire la fiche', notice: 'Ouvrir la notice', numero: 'Lire le numéro', sommaire: 'Sommaire', effacer: 'Effacer le parcours', agrandir: 'Agrandir',
-    decote: 'Mettre de côté', retirer: 'Retirer de la table', laisser: 'Laisser sur la table', versTable: 'Retour à la table', quitter: 'Quitter la table', touteLaTable: 'Toute la table', prendre: 'Prendre en main', dansVolume: 'Voir dans le volume', voirListe: 'Voir la liste', parDate: 'Ranger par date', parTrouvaille: 'Ordre des trouvailles', parLien: 'Ordre du lien', emporter: 'Copier ou partager', copier: 'Copier la liste', copierLien: 'Copier le lien', vider: 'Tout remettre en place', reprendre: 'Les reprendre', adopter: 'Les mettre sur ma table' },
+    decote: 'Mettre de côté', retirer: 'Retirer de la table', laisser: 'Laisser sur la table', versTable: 'Retour à la table', quitter: 'Quitter la table', touteLaTable: 'Toute la table', garder: 'Garder sous les yeux', garderCelui: ['Garder celui-ci', 'Garder'], finir: 'Finir la comparaison', voirAutres: (x) => (x > 1 ? [`Voir les ${x} autres`, `Les ${x} autres`] : ['Voir en entier', 'En entier']), prendre: 'Prendre en main', dansVolume: 'Voir dans le volume', voirListe: 'Voir la liste', parDate: 'Ranger par date', parTrouvaille: 'Ordre des trouvailles', parLien: 'Ordre du lien', emporter: 'Copier ou partager', copier: 'Copier la liste', copierLien: 'Copier le lien', vider: 'Tout remettre en place', reprendre: 'Les reprendre', adopter: 'Les mettre sur ma table' },
   noms: { dessin: 'La salle en trois dimensions.', salle: 'La salle, dessinée', fiche: 'La liste', ou: 'Où vous êtes', deplacer: 'Se déplacer', tourneG: 'Tourner à gauche', tourneD: 'Tourner à droite', avant: 'Avancer', arriere: 'Reculer', fermer: 'Fermer', site: 'Retour à la Collection Islam Afrique de l’Ouest' },
   attente: 'La salle se dessine…', arriveListe: 'La liste arrive…',
   recu: (a, b) => { const mo = (x) => (x / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }); return `${mo(a)} Mo sur ${mo(b)}`; },
@@ -44,14 +44,14 @@ export default {
   /** Les deux boutons du voisin : [avant le mot, le mot, après]. Sur un petit écran, seul le mot reste. pas : « de devant », pour un journal d'une pile. */
   cote: (quoi, sens, pas) => (quoi === 'journal' ? ['Journal ', pas[sens], ''] : [{ signet: 'Signet ', volume: 'Volume ', numero: 'Numéro ', document: 'Document ' }[quoi], sens ? 'suivant' : 'précédent', '']),
   clavier: 'Se déplacer au clavier',
-  clavierTexte: ['Debout : flèches haut et bas pour avancer et reculer, gauche et droite pour tourner ; Q et D (ou A et D) pour faire un pas de côté ; Maj avec haut ou bas pour lever ou baisser les yeux ; Entrée pour prendre ce qui est au centre de l’image.', 'Un document en main : flèches gauche et droite pour passer au voisin, Entrée pour voir de près une une ou une coupure, puis les flèches pour la parcourir, Échap pour revenir en arrière.', 'Sur votre table : flèches gauche et droite pour choisir un document, Entrée pour le voir de près, Échap pour la quitter.'],
+  clavierTexte: ['Debout : flèches haut et bas pour avancer et reculer, gauche et droite pour tourner ; Q et D (ou A et D) pour faire un pas de côté ; Maj avec haut ou bas pour lever ou baisser les yeux ; Entrée pour prendre ce qui est au centre de l’image.', 'Un document en main : flèches gauche et droite pour passer au voisin, Entrée pour voir de près une une ou une coupure, puis les flèches pour la parcourir, Échap pour revenir en arrière.', 'Sur votre table : flèches gauche et droite pour choisir un document, Entrée pour le voir de près, Échap pour la quitter. Si vous en gardez un sous les yeux, Tab passe de l’un à l’autre, et les flèches parcourent celui où vous êtes.'],
   autresSalles: 'Autres salles',
   pied: (lien, etat) => `Données publiques de la ${lien}, ${etat}, licence CC BY-NC-SA 4.0 ; les unes, les coupures et les logos restent sous droit d’auteur.`,
   collection: 'Collection Islam Afrique de l’Ouest',
   nouvelOnglet: 'nouvel onglet',
 
   // des mots brefs en haut de l'image, et ce qui n'a pas marché
-  glisser: 'Glissez pour parcourir la page.',
+  glisser: 'Glissez pour parcourir la page.', glisserDeux: 'Glissez l’un ou l’autre pour le parcourir.',
   sansRepere: 'Aucun repère bleu ici : hors collection.',
   lumiereChange: 'La lumière change…', lumiereRate: 'La lumière n’a pas pu changer. Réessayez dans un instant.',
   sonRate: 'Ce navigateur n’a pas pu ouvrir le son.',
@@ -79,11 +79,14 @@ export default {
     memoire: (x) => `Ce navigateur retient votre table, et lui seul. Elle tient ${EN_LETTRES[x] || x} documents.`, lien: 'Son lien la montre à quelqu’un d’autre, ou à vous sur un autre appareil.',
     communs: (mots) => `Mots-clés communs à plusieurs coupures : ${mots}.`,
     trouve: (ou) => `Trouvé ${ou}`, dansVolume: (periode) => `dans le volume de ${periode}`,
-    delai: (j) => (!j ? 'Le même jour' : j < 60 ? `${n(j, 'jour')} plus tard` : `Environ ${j < 700 ? `${Math.round(j / 30.44)} mois` : `${Math.round(j / 365.25)} ans`} plus tard`), suite: 'La suite est dans sa fiche.',
+    delai: (j) => { const a = Math.abs(j), sens = j < 0 ? 'plus tôt' : 'plus tard'; return !a ? 'Le même jour' : a < 60 ? `${n(a, 'jour')} ${sens}` : `Environ ${a < 700 ? `${Math.round(a / 30.44)} mois` : `${Math.round(a / 365.25)} ans`} ${sens}`; }, suite: 'La suite est dans sa fiche.',
     retirer: 'Retirer', retirerDit: (titre) => `Retirer « ${titre} »`,
+    // un document gardé sous les yeux, pendant que l'on regarde les autres
+    garderDit: (titre) => `Garder « ${titre} » sous les yeux`, autres: (x) => (x > 1 ? `Les ${x} autres documents` : 'L’autre document'), lui: 'Le document que vous gardez sous les yeux', montrerLui: 'Montrer ce document',
+    garde: (lui, autre) => `Gardé sous les yeux : ${lui}. À côté : ${autre}.`, epingle: (lui) => `Vous gardez sous les yeux : ${lui}.`, plusGarde: 'Il a rejoint les autres.',
     mis: (x) => `Mis de côté. Sur la table : ${x}.`, retire: 'Retiré de la table.', rangee: 'Tout est remis en place.', pleine: (x) => `La table est pleine : elle tient ${EN_LETTRES[x] || x} documents. Retirez-en un d’abord.`,
     adoptes: (x, restent) => `${x ? `${n(x, 'document ajouté', 'documents ajoutés')} à votre table.` : 'Votre table est pleine.'}${restent ? ` Il n’y a plus de place pour ${restent > 1 ? `les ${restent} autres` : 'un autre'}.` : ''}`,
-    copiee: 'Liste copiée.', lienCopie: 'Lien copié. Il montre cette table à qui l’ouvre.', aCopier: 'Ce navigateur n’a pas voulu copier. Voici le texte, prêt à prendre.',
+    copiee: 'Liste copiée.', lienCopie: 'Lien copié. Il montre cette table à qui l’ouvre.', lienDeux: 'Lien copié. Il montre cette table, et ces deux documents côte à côte.', aCopier: 'Ce navigateur n’a pas voulu copier. Voici le texte, prêt à prendre.',
     /** Une ligne de la liste copiée. numero : « n° 184 », pour un numéro entier. */
     citer: (titre, journal, numero, date, page) => [`« ${titre.replace(/«\s*/g, '“').replace(/\s*»/g, '”')} »`, journal, numero, date, page && `p. ${page}`].filter(Boolean).join(', '),
     titreCopie: (x) => `Dans les rayonnages : ${n(x, 'document')}`, ligneLien: (url) => `La table : ${url}`,
@@ -161,6 +164,8 @@ export default {
     table: (l) => `La table de lecture, vue d’en haut. ${l.length > 1 ? 'Y sont posés, côte à côte' : 'Y est posé'} : ${l.join(' ; ')}.`, tableVide: 'La table de lecture, sans rien de mis de côté.',
     aLaTable: 'Flèches gauche et droite : choisir un document. Entrée : le voir de près. Échap : quitter la table.', dePresTable: 'Vue de près. Flèches : parcourir la table. Entrée ou Échap : la revoir en entier.',
     dePres: 'Vue de près. Flèches : parcourir la page. Entrée ou Échap : la revoir en entier.',
+    aCote: (lui) => `À côté, vous gardez sous les yeux : ${lui}.`, luiPres: 'Vue de près. Flèches : parcourir le document. Entrée ou Échap : voir les autres ensemble.', lesAutres: 'Flèches gauche et droite : choisir un document. Entrée : le voir de près. Échap : finir la comparaison.',
+    temoin: (lui) => `Le document que vous gardez sous les yeux : ${lui}. Flèches : le parcourir.`,
     enMain: (f) => `Flèches gauche et droite : le voisin. ${f ? `Entrée : voir ${FACE[f]} de près. ` : ''}Échap : reposer.`,
     debout: 'Flèches : marcher et tourner. Entrée : prendre ce qui est au centre. La liste, plus haut, contient la même chose.',
   },

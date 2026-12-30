@@ -127,6 +127,60 @@ test('a table can be given as a link or as a list, even when the clipboard refus
   await expect(list.locator('.decotes > li').last()).toBeVisible();
 });
 
+test('in the list, a document stays in view while the others go by', async ({ page }) => {
+  await asList(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${EN}#table=iwac-article-0008762,iwac-article-0008763,iwac-article-0008759`);
+  const list = page.locator('#contenu'), kept = list.locator('.garde'), others = list.locator('.decotes > li'), keep = { name: /^Keep .+ in view$/ }, stop = kept.getByRole('button', { name: 'End the comparison' });
+  await expect(others).toHaveCount(3);
+  await others.nth(1).getByRole('button', keep).click();
+  await expect(kept).toContainText('2 March 1994');
+  await expect(stop).toBeFocused();
+  await expect(others).toHaveCount(2);
+  await expect(others.locator('.delai')).toHaveText(['7 days earlier', '14 days later']);
+  await others.last().getByRole('button', keep).scrollIntoViewIfNeeded();
+  await expect(kept.locator('.garde-tete')).toBeInViewport({ ratio: 1 });
+  // On paper nothing stays put: it comes first, whole, and the others follow.
+  await page.emulateMedia({ media: 'print' });
+  expect(await kept.evaluate((e) => [getComputedStyle(e).position, e.scrollHeight - e.clientHeight])).toEqual(['static', 0]);
+  await expect(stop).toBeHidden();
+  await expect(others.last()).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  // On a telephone it folds down to its date, to leave room for the others. Paper shows all of it, folded or not.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const fold = kept.getByRole('button', { name: 'Show this document' }), body = kept.locator('#garde-corps');
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(body).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await expect(body).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  await stop.click();
+  await expect(others).toHaveCount(3);
+  await expect(others.nth(1).getByRole('button', keep)).toBeFocused();
+});
+
+test('a link can show two documents of a table side by side', async ({ page }) => {
+  await asList(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { globalThis.copied = text; } } }));
+  const table = '#table=iwac-article-0008762,iwac-article-0008763,iwac-article-0008759', two = `${table}&garde=iwac-article-0008763&face=iwac-article-0008759`;
+  await page.goto(EN + two);
+  const list = page.locator('#contenu'), kept = list.locator('.garde');
+  await expect(kept).toContainText('2 March 1994');
+  await expect(list.locator('.decotes > li')).toHaveCount(2);
+  // Copied from there, the link says the same thing; once the comparison is over, it names the table alone.
+  const copy = async () => { await list.getByRole('button', { name: 'Copy or share' }).click(); await list.getByRole('button', { name: 'Copy the link' }).click(); return page.evaluate(() => globalThis.copied); };
+  expect((await copy()).split('#')[1]).toBe(two.slice(1));
+  await kept.getByRole('button', { name: 'End the comparison' }).click();
+  await list.getByRole('button', { name: 'Copy the link' }).click();
+  expect((await page.evaluate(() => globalThis.copied)).split('#')[1]).toBe(table.slice(1));
+  // Coming back from a document does not start the comparison again.
+  await list.locator('.decotes > li > a').first().click();
+  await page.goBack();
+  await expect(list.locator('.decotes > li')).toHaveCount(3);
+});
+
 test('on paper, the list is whole, and a record goes by its address', async ({ page }) => {
   await asList(page);
   await leftAside(page, 'iwac-article-0008764', 'iwac-article-0008762', 'iwac-issue-0001494');
@@ -171,6 +225,8 @@ for (const colorScheme of ['light', 'dark']) {
       await page.getByRole('button', { name: 'Put them on my table' }).click();
       await page.getByRole('button', { name: 'Sort by date' }).click();
       expect(await problems(page), 'the reader’s own table, by date').toEqual([]);
+      await page.getByRole('button', { name: /^Keep .+ in view$/ }).first().click();
+      expect(await problems(page), 'a document kept in view').toEqual([]);
     });
     test(`axe finds nothing in the block, ${colorScheme} @axe`, async ({ page }) => {
       await page.addInitScript((theme) => localStorage.setItem('iwac-theme-preference', theme), colorScheme);
@@ -295,5 +351,45 @@ test.describe('drawn', () => {
       await page.setViewportSize({ width, height: 480 });
       await expect.poll(() => page.locator('.tete').evaluate((e) => e.offsetHeight), slow).toBeLessThan(62);
     }
+  });
+
+  test('a document kept in view shares the picture with the others @drawing', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 640, height: 480 });
+    await page.goto(`${FR}#table=iwac-article-0008762,iwac-article-0008763,iwac-article-0008759`);
+    const app = page.locator('#app'), kept = page.locator('#lui'), other = page.locator('#autre'), slow = { timeout: 60_000 };
+    await expect(app).toHaveAttribute('data-dessin', 'pret', { timeout: 120_000 });
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Garder sous les yeux' }).click(slow);
+    await expect(kept).toContainText('23 février 1994', slow);
+    await expect(other).toContainText('2 mars 1994 · 7 jours plus tard');
+    expect(await problems(page)).toEqual([]);
+    // The next one comes beside it; then it takes its place.
+    await page.locator('#suivant').click(slow);
+    await expect(other).toContainText('16 mars 1994 · 21 jours plus tard', slow);
+    await page.locator('#garder').click(slow);
+    await expect(kept).toContainText('16 mars 1994', slow);
+    // Side by side or one above the other, the two halves fill the picture, and the buttons keep to the second.
+    for (const [width, height] of [[1100, 700], [807, 605], [740, 340], [480, 800], [360, 640]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => {
+        const [a, b, c] = await Promise.all([kept, other, page.locator('#commandes')].map((l) => l.boundingBox())), wide = width > height;
+        const buttons = await page.locator('#commandes button:visible').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.bottom, e.scrollWidth - e.clientWidth]; }));
+        return [wide ? Math.abs(b.x - a.width) < 2 : Math.abs(b.y - a.y - a.height) < 2, c.y > b.y, buttons.every(([l, r, bottom, over]) => l >= (wide ? b.x : 0) && r <= width && bottom <= height && over <= 0)];
+      }, { ...slow, message: `${width} × ${height}` }).toEqual([true, true, true]);
+      // On a telephone held sideways, the two pages need the height that the room's name takes.
+      await expect(page.locator('.tete')).toBeVisible({ visible: height > 460 });
+    }
+    // One step back shows the others together; one more, the whole table.
+    await page.keyboard.press('Escape');
+    await expect(other).toContainText('Les 2 autres documents', slow);
+    await page.keyboard.press('Escape');
+    await expect(kept).toBeHidden(slow);
+    await expect(app).toHaveAttribute('data-arret', 'table');
+    // A link can lead straight to two of them, up close.
+    await page.evaluate(() => { location.hash += '&garde=iwac-article-0008763&face=iwac-article-0008762'; });
+    await expect(kept).toContainText('2 mars 1994', slow);
+    await expect(other).toContainText('23 février 1994 · 7 jours plus tôt', slow);
   });
 });

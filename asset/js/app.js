@@ -9,7 +9,7 @@ import { LIEU, ouvrirLieu } from './lieu.js';
 import { construire, voisine, espacer as espacerFrancais, dePres, face, ouvertures } from './modele.js';
 import { declarerSources, lireImage, aPlusFin, telleQuelle } from './images.js';
 import { creerDecote, ordonner, tableVenue, adresseDe, PLACES } from './decote.js';
-import { squelette, versDehors } from './squelette.js';
+import { squelette, versDehors, fleche } from './squelette.js';
 import { creerFiches, h } from './fiches.js';
 
 const app = document.getElementById('app'), racine = document.documentElement, TITRE = document.title;
@@ -39,6 +39,15 @@ let modele = null, fiches = null, scene = null, decote = null, etat = null;
 const enMain = (e) => e.type === 'volume' || e.type === 'coupure' || e.type === 'numero';
 /** Assis à la table : un document en main, ou tous ceux que l'on a mis de côté. */
 const aTable = (e) => e.type === 'table', assis = (e) => enMain(e) || aTable(e);
+let temoin = null; // la clé du document que l'on garde sous les yeux pendant que l'on regarde les autres
+/** Il est sur cette table, et il y en a d'autres à regarder à côté de lui. */
+const garde = (e) => aTable(e) && e.objet.documents.length > 1 && e.objet.documents.some((d) => d.cle === temoin);
+/** L'image se partage alors : lui d'un côté, les autres de l'autre. La fiche ouverte la reprend tout entière. */
+const partage = () => !!scene && !ouverte() && garde(etat);
+/** Les documents de la table, sans celui que l'on garde. */
+const autres = () => etat.objet.documents.filter((d) => d.cle !== temoin || !garde(etat));
+/** Où l'on est, tel que le dessin doit le montrer. */
+const pourScene = () => ({ ...etat, temoin: partage() ? temoin : null });
 
 // ---------------------------------------------------------------- mémoire du parcours, dans ce navigateur seulement
 
@@ -60,7 +69,7 @@ function retenir(cle) {
 const decoder = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
 function lire(ancre) {
   const cle = decoder(ancre.replace(/^#/, '')), t = modele.cles.get(cle);
-  if (cle.startsWith('table=')) { const venue = tableVenue(modele, cle); return venue && !decote.meme(venue.documents) ? { type: 'table', objet: venue, cle } : lire('#table'); }
+  if (cle.startsWith('table=')) { const venue = tableVenue(modele, cle), deux = venue?.deux; return venue && !decote.meme(venue.documents) ? { type: 'table', objet: venue, cle, deux } : { ...lire('#table'), deux }; }
   return t ? { ...t, cle } : { type: 'salle', cle: 'salle' };
 }
 /** L'adresse de la page. Celle de ma table nomme ses documents, pour que la copier suffise à la partager ; une marque dans l'historique dit que c'est la mienne, même si j'y ai changé quelque chose depuis. */
@@ -68,7 +77,7 @@ const ici = () => lire(history.state?.table ? '#table' : location.hash);
 const adresseIci = () => (etat?.cle === 'table' ? '#table' : location.hash || '#salle');
 function signer() {
   if (etat.cle !== 'table' || reglages.embedded) return;
-  try { history.replaceState({ table: 'mienne' }, '', `#${adresseDe(etat.objet)}`); } catch { /* l'adresse attendra */ }
+  try { history.replaceState({ table: 'mienne' }, '', `#${adresseDe(etat.objet)}`); montres = ''; } catch { /* l'adresse attendra */ }
 }
 const cleDe = (e) => (e.type === 'salle' ? 'salle' : e.type === 'titre' ? `titre-${e.objet.id}` : e.type === 'coupure' || e.type === 'numero' ? e.objet.f : e.objet.id);
 function parent(e) {
@@ -88,7 +97,7 @@ const rangement = (e) => (e.type === 'coupure' && e.objet.volume ? `titre-${e.ob
 function cotes(e) {
   const o = e.objet, f = (l, quoi, pas) => l.map((x, i) => ({ cle: x ? x.cle || x.f || x.id : '', mots: quoi === 'journal' && !pas ? ['', '', ''] : T.cote(quoi, i, pas), pile: quoi === 'journal' }));
   if (e.type === 'coupure') return f([voisine(o, -1), voisine(o, 1)], o.exemplaire ? 'journal' : 'signet', o.exemplaire?.tas.pas);
-  if (aTable(e)) { const L = o.documents, i = L.findIndex((d) => d.cle === e.vise); return f([i < 0 ? L.at(-1) : L[i - 1], L[i + 1]], 'document'); }
+  if (aTable(e)) { const L = autres(), i = L.findIndex((d) => d.cle === e.vise); return f([i < 0 ? L.at(-1) : L[i - 1], L[i + 1]], 'document'); }
   return e.type === 'volume' || e.type === 'numero' ? f([o.avant, o.apres], e.type) : null;
 }
 
@@ -108,8 +117,14 @@ const ouverte = () => listeSeule() || (!etat.pres && (voulu ?? dOffice()));
 /** Écrit la fiche, le cartel et les commandes de l'endroit où l'on est. */
 function ecrire() {
   const { html } = fiches.fiche(etat), route = chemin(etat);
+  const dessinees = new Map([...contenu.querySelectorAll('canvas[data-la]')].map((t) => [t.dataset.image, t]));
   contenu.innerHTML = html; espacer(contenu); designe = null; nommerHeure(); compter();
-  for (const t of contenu.querySelectorAll('canvas[data-image]')) veille.observe(t);
+  for (const t of contenu.querySelectorAll('canvas[data-image]')) {
+    const d = dessinees.get(t.dataset.image);
+    if (!d) { veille.observe(t); continue; }
+    // une image déjà dessinée ne se redessine pas : elle prend la place, et les mots, de la nouvelle
+    dessinees.delete(t.dataset.image); d.setAttribute('aria-label', t.getAttribute('aria-label')); t.replaceWith(d);
+  }
   app.dataset.arret = etat.type;
   app.classList.toggle('document', assis(etat)); app.classList.toggle('pres', !!etat.pres);
   document.title = etat.type === 'salle' ? TITRE : `${fiches.onglet(etat)} – ${T.nomPage}`;
@@ -123,20 +138,34 @@ function ecrire() {
 }
 /** Ce que l'on peut faire du document que l'on a sous les yeux : les boutons sous l'image, et leurs semblables dans le cartel et la fiche. */
 function commander() {
-  const table = aTable(etat), c = cotes(etat), cle = table ? etat.vise : etat.cle, peut = table ? !!etat.pres : etat.type === 'coupure' || etat.type === 'numero', B = T.boutons;
+  const table = aTable(etat), deux = partage(), c = cotes(etat), cle = table ? etat.vise : etat.cle, peut = table ? !!etat.pres && !deux : etat.type === 'coupure' || etat.type === 'numero', B = T.boutons;
   $('commandes').hidden = !assis(etat);
-  $('reculer').textContent = etat.pres ? (table ? B.touteLaTable : T.entier(face(etat.objet))) : table ? B.quitter : deTable ? B.versTable
+  $('reculer').textContent = etat.pres ? (table ? B.touteLaTable : T.entier(face(etat.objet))) : deux ? B.touteLaTable : table ? B.quitter : deTable ? B.versTable
     : peut && !etat.objet.volume && decote.a(cle) ? B.laisser : B.reposer; // un journal ou un numéro mis de côté reste vraiment sur la table ; un volume retourne à sa place
-  const vise = table && etat.pres ? modele.cles.get(cle)?.objet : null;
+  $('garder').hidden = !(table && etat.pres && etat.objet.documents.length > 1); $('garder').textContent = B.garder;
+  if (deux && etat.pres) for (const [id, [long, court]] of [['reculer', B.voirAutres(autres().length)], ['garder', B.garderCelui]]) $(id).innerHTML = `<span class="long">${h(long)}</span><span class="court">${h(court)}</span>`; // deux longueurs : la moitié d'une image est parfois étroite
+  const vise = table && etat.pres && !deux ? modele.cles.get(cle)?.objet : null; // à côté d'un document que l'on garde, on ne fait que lire
   $('ouvrir').hidden = !vise; if (vise) $('ouvrir').textContent = vise.volume ? B.dansVolume : B.prendre;
   for (const b of app.querySelectorAll('[data-decote=""]')) { b.hidden = !peut; b.textContent = fiches.motDecote(cle); }
   $('paire').hidden = (table && !etat.pres) || !c?.some((x) => x.cle); // un document seul n'a pas de voisin
   if (c) for (const [i, id] of ['precedent', 'suivant'].entries()) {
     const b = $(id), { cle, mots: [avant, mot, apres], pile } = c[i], quoi = (t) => (t ? `<span class="quoi">${h(t)}</span>` : '');
     b.disabled = !cle; b.dataset.cle = cle; b.classList.toggle('pile', pile);
-    b.innerHTML = `${quoi(avant)}<span class="sens">${h(mot)}</span>${quoi(apres)}`;
+    b.innerHTML = `${fleche(id)}${quoi(avant)}<span class="sens">${h(mot)}</span>${quoi(apres)}`;
     b.setAttribute('aria-label', `${avant}${mot}${apres}`);
   }
+  etiqueter(deux);
+}
+/** Au-dessus de chaque moitié de l'image, d'où vient ce que l'on y lit, et de quand. */
+function etiqueter(deux) {
+  app.classList.toggle('partage', deux); $('lui').hidden = $('autre').hidden = !deux;
+  if (!deux) return;
+  const L = etat.objet.documents, lui = L.find((d) => d.cle === temoin), autre = etat.pres && L.find((d) => d.cle === etat.vise);
+  for (const [id, mots] of [['lui', fiches.dater(lui)], ['autre', autre ? fiches.dater(autre, lui) : [T.table.autres(L.length - 1), '']]]) {
+    for (const [i, quoi] of ['nom', 'date'].entries()) $(`${id}-${quoi}`).textContent = mots[i];
+    espacer($(id));
+  }
+  $('temoin').setAttribute('aria-label', fiches.temoin(lui));
 }
 /** Dans l'en-tête, ce qu'il y a sur ma table, d'où que l'on soit. */
 function compter() {
@@ -174,20 +203,25 @@ function disposer() {
   if (aTable(etat) && listeSeule()) for (const t of contenu.querySelectorAll('canvas[data-image]')) peindre(t); // sans le dessin, une table se regarde d'un coup, et s'imprime
   return m;
 }
-/** Ce qui recouvre l'image, en pixels. */
+/** Ce qui recouvre l'image, en pixels ; tg, th : la largeur ou la hauteur laissée au document que l'on garde sous les yeux, à gauche ou en haut. */
 function marges() {
+  if (partage()) {
+    const b = $('commandes').offsetHeight + 24, ht = $('lui').firstElementChild.offsetHeight;
+    return { g: 0, d: 0, b0: 0, b, h: ht, ...(debout.matches ? { th: Math.round((canevas.clientHeight - b) / 2) } : { tg: Math.round(canevas.clientWidth / 2) }) };
+  }
   const o = ouverte() && !listeSeule(), b0 = o && debout.matches ? fiche.offsetHeight : 0, c = $('cartel').offsetWidth;
   let g = 0, b = assis(etat) ? $('commandes').offsetHeight + 24 : 0;
   // la fiche repliée, le cartel reste sur l'image : le document se range à côté de lui, ou au-dessus
   if (assis(etat) && !o && c) { if (c > canevas.clientWidth * 0.42) b = bas.offsetHeight + 6; else g = c + 12; }
   return { g, d: o && !debout.matches ? fiche.offsetWidth : 0, b0, b: b0 + b };
 }
-const cadre = ({ g, d, b }) => ({ g, d, b });
+const cadre = ({ g, d, b, h: ht = 0, tg = 0, th = 0 }) => ({ g, d, b, h: ht, tg, th });
 function ouvrir(oui) {
   if (etat.pres) regarder(false);
   voulu = oui === dOffice() ? null : oui;
+  commander();
   const m = disposer();
-  scene?.recadrer(cadre(m));
+  scene?.recadrer(cadre(m), pourScene());
   if (oui) $('titre-arret').focus({ preventScroll: true }); else canevas.focus({ preventScroll: true });
 }
 
@@ -200,6 +234,8 @@ function montrer({ premier = false } = {}) {
   if (aTable(etat)) {
     if (etat.objet.documents.some((d) => d.cle === avant?.cle)) etat.vise = avant.cle;
     if (avant && !aTable(avant) && deTable?.cle !== avant.cle) deboutA = enMain(avant) ? rangement(avant) : avant.cle;
+    if (etat.deux && montres !== location.hash) { montres = location.hash; [temoin, etat.vise] = etat.deux; arrivent = true; }
+    if (!garde(etat)) temoin = null;
   }
   if (surElle) deTable = { cle: etat.cle, vers: avant.cle }; else if (deTable?.cle !== etat.cle) deTable = null; // passer au voisin, c'est reprendre la visite
   signer();
@@ -213,17 +249,24 @@ function montrer({ premier = false } = {}) {
   const remonte = retour && (aTable(etat) ? rendu : chemin(etat).length < chemin(avant).length);
   fiche.scrollTop = remonte ? defilement.get(etat.cle) || 0 : 0;
   if (!premier) {
-    const cible = ouverte() ? (remonte ? retour : $('titre-arret')) : $('cartel').hidden ? canevas : $('cartel-titre');
+    const cible = ouverte() ? (remonte ? retour : $('titre-arret')) : $('cartel').hidden || partage() ? canevas : $('cartel-titre');
     cible.focus({ preventScroll: true });
     if (remonte && ouverte()) { const r = retour.getBoundingClientRect(), f = fiche.getBoundingClientRect(); if (r.top < f.top + 60 || r.bottom > f.bottom - 8) retour.scrollIntoView({ block: 'center' }); }
   }
   const dit = passage && contenu.querySelector(`[data-papier="${passage}"]`); passage = '';
   if (dit) { dit.tabIndex = -1; dit.focus({ preventScroll: true }); dit.scrollIntoView({ block: 'center' }); }
   bulle.hidden = $('astuce').hidden = true;
-  scene?.aller(etat, { saut: premier, marges: cadre(m) });
+  scene?.aller(pourScene(), { saut: premier, marges: cadre(m) });
   if (aDire) { souffler(aDire); aDire = ''; }
+  accueillirDeux();
 }
 let aDire = ''; // ce qu'il faudra dire une fois arrivé
+let montres = '', arrivent = false; // un lien peut montrer deux documents côte à côte. montres : l'adresse qui vient de le faire, pour qu'y revenir ne les impose pas de nouveau ; arrivent : ils attendent que la salle soit dessinée
+function accueillirDeux() {
+  if (!arrivent || !scene || listeSeule()) return;
+  arrivent = false;
+  if (garde(etat) && autres().some((d) => d.cle === etat.vise)) montrerDeux(etat.vise);
+}
 
 /** On est arrivé quelque part à pied : la page suit, sans déplacer ni l'image ni le foyer. */
 function surLieu(e) {
@@ -239,7 +282,7 @@ function surLieu(e) {
 }
 
 /** Ce que montre le dessin, en mots, pour qui ne le voit pas, et ce que l'on peut y faire. */
-const decrire = () => canevas.setAttribute('aria-label', fiches.dessin(etat));
+const decrire = () => canevas.setAttribute('aria-label', fiches.dessin(pourScene()));
 
 // ---------------------------------------------------------------- les images de la fiche
 
@@ -272,7 +315,9 @@ app.addEventListener('click', (e) => {
 const reposer = () => changer(aTable(etat) ? deboutA : deTable?.vers || rangement(etat));
 /** Passe au document voisin ; sur la table, sans la quitter. */
 const passer = (cle) => { if (aTable(etat)) choisir(cle); else changer(cle); };
-$('reculer').addEventListener('click', () => { if (etat.pres) regarder(false); else reposer(); });
+/** Revient d'un pas : de près, à l'ensemble ; du partage, à la table entière ; de la table, à la salle. */
+const reculer = () => { if (etat.pres) regarder(false); else if (partage()) nePlusGarder(); else reposer(); };
+$('reculer').addEventListener('click', reculer);
 $('ouvrir').addEventListener('click', () => changer(etat.vise));
 for (const id of ['precedent', 'suivant']) $(id).addEventListener('click', (e) => passer(e.currentTarget.dataset.cle));
 $('volet').addEventListener('click', () => ouvrir(!ouverte()));
@@ -294,13 +339,15 @@ addEventListener('keydown', (e) => {
   if (!modele || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const el = e.target, dansFiche = el.closest?.('.fiche'), actif = el.closest?.('a, button, summary'), dansSalle = el.closest?.('.salle');
   if (e.key === 'Escape') {
-    if (etat.pres) regarder(false); else if (assis(etat)) reposer(); else if (ouverte() && !listeSeule()) ouvrir(false);
+    if (assis(etat)) reculer(); else if (ouverte() && !listeSeule()) ouvrir(false);
     return;
   }
   if (assis(etat)) {
     if (aTable(etat) && (!scene || listeSeule())) return; // la liste se parcourt comme une liste
+    const lui = el.id === 'temoin', pas = { ArrowUp: [0, 90], ArrowDown: [0, -90], ArrowLeft: [90, 0], ArrowRight: [-90, 0] }[e.key];
+    if (pas && (lui || etat.pres)) { e.preventDefault(); if (lui) scene.glisserTemoin(...pas); else scene.glisser(...pas); return; }
+    if (lui) return;
     if (dePres(etat) && e.key === 'Enter' && !actif) { e.preventDefault(); regarder(!etat.pres); return; }
-    if (etat.pres && e.key.startsWith('Arrow')) { e.preventDefault(); scene.glisser(...{ ArrowUp: [0, 90], ArrowDown: [0, -90], ArrowLeft: [90, 0], ArrowRight: [-90, 0] }[e.key]); return; }
     if (e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || (dansFiche && actif)) return;
     const cle = cotes(etat)[e.key === 'ArrowLeft' ? 0 : 1].cle || (aTable(etat) && etat.vise); // au bout de la table, on montre où l'on en est
     if (cle) { e.preventDefault(); passer(cle); }
@@ -353,16 +400,60 @@ function regarder(pres, cle = etat.vise) {
   if (pres && (!scene || listeSeule())) return;
   bulle.hidden = true;
   etat = { ...etat, pres };
-  if (aTable(etat)) etat.vise = cle || etat.objet.documents[0]?.cle;
+  if (aTable(etat)) { const L = autres(); etat.vise = L.some((d) => d.cle === cle) ? cle : L[0]?.cle; }
   app.classList.toggle('pres', pres);
   const f = aTable(etat) ? '' : face(etat.objet), b = f && contenu.querySelector('.voir:not([data-suite])');
   if (b) b.textContent = pres ? T.voirEntier(f) : T.voirDePres(f);
   commander(); presenter();
   const m = disposer(); decrire();
   if (pres && !canevas.contains(document.activeElement) && !document.activeElement?.closest?.('.commandes')) canevas.focus({ preventScroll: true });
-  scene?.aller(etat, { marges: cadre(m) });
+  scene?.aller(pourScene(), { marges: cadre(m) });
   if (pres && !regarder.dit) { regarder.dit = true; souffler(T.glisser); }
-  if (pres && !f) $('annonce').textContent = fiches.dessin(etat);
+  if (pres && !f) $('annonce').textContent = fiches.dessin(pourScene());
+}
+
+// ---------------------------------------------------------------- garder un document sous les yeux
+
+/** Le document que l'on lit passe à côté, et y reste ; le suivant vient prendre sa place. */
+function garder() {
+  const L = etat.objet.documents, i = L.findIndex((d) => d.cle === etat.vise);
+  temoin = etat.vise;
+  montrerDeux((L[i + 1] || L[i - 1]).cle);
+}
+/** À côté de celui que l'on garde, celui-ci, de près. */
+function montrerDeux(cle) {
+  const dit = T.table.garde(...[temoin, cle].map((x) => fiches.phrase(etat.objet.documents.find((d) => d.cle === x))));
+  voulu = null;
+  regarder(true, cle);
+  if (garder.dit) $('annonce').textContent = dit; else { garder.dit = true; souffler(T.glisserDeux, dit); }
+}
+/** Il rejoint les autres. L'image redevient entière, sur ce que l'on regardait à côté de lui. */
+function nePlusGarder() {
+  const cle = temoin, { pres } = etat;
+  temoin = null;
+  regarder(pres, pres ? etat.vise : cle);
+  $('annonce').textContent = T.table.plusGarde;
+  canevas.focus({ preventScroll: true });
+}
+let plie = false; // dans une liste étroite, il ne reste de lui que sa date, le temps d'en lire un autre
+/** La liste, seule, fait de même : il reste en vue, et les autres défilent à côté. */
+function epingler(cle) {
+  temoin = garde(etat) && temoin === cle ? null : cle; plie = false;
+  ecrire(); disposer();
+  const b = contenu.querySelector(`[data-garder="${CSS.escape(cle)}"]`), lui = etat.objet.documents.find((d) => d.cle === cle);
+  (temoin ? contenu.querySelector('.deux') : b.closest('li')).scrollIntoView({ block: 'start' });
+  b.focus({ preventScroll: true });
+  $('annonce').textContent = temoin ? T.table.epingle(fiches.phrase(lui)) : T.table.plusGarde;
+}
+$('garder').addEventListener('click', garder);
+$('rendre').addEventListener('click', nePlusGarder);
+{
+  // on le fait glisser comme l'autre, chacun de son côté
+  const lui = $('temoin'); let tenu = null;
+  lui.addEventListener('pointerdown', (e) => { if (e.button || tenu) return; tenu = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { lui.setPointerCapture(e.pointerId); } catch { /* pointeur déjà levé */ } lui.classList.add('tenu'); });
+  lui.addEventListener('pointermove', (e) => { if (e.pointerId !== tenu?.id) return; scene?.glisserTemoin(e.clientX - tenu.x, e.clientY - tenu.y, true); tenu.x = e.clientX; tenu.y = e.clientY; });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) lui.addEventListener(t, (e) => { if (e.pointerId === tenu?.id) { tenu = null; lui.classList.remove('tenu'); } });
+  lui.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); const k = e.deltaMode === 1 ? 20 : 1; scene?.glisserTemoin(-e.deltaX * k, -e.deltaY * k); }, { passive: false });
 }
 
 // ---------------------------------------------------------------- mettre de côté
@@ -386,25 +477,27 @@ function deposer(cle) {
   rafraichir();
   souffler(la ? T.table.retire : T.table.mis(decote.nombre));
 }
+const LIGNES = '[data-decote]:not([data-decote=""])'; // les boutons « Retirer » de la liste
 /** La table vient de changer : ce qui la montre et ce qui la compte suivent, et le foyer reste où il était, ou au plus près. */
 function rafraichir() {
-  const table = aTable(etat), actif = document.activeElement, dedans = contenu.contains(actif), ligne = [...contenu.querySelectorAll('.decotes [data-decote]')].indexOf(actif), quoi = actif?.dataset?.table;
+  const table = aTable(etat), actif = document.activeElement, dedans = contenu.contains(actif), ligne = [...contenu.querySelectorAll(LIGNES)].indexOf(actif), quoi = actif?.dataset?.table;
   if (table && !etat.objet.documents.some((d) => d.cle === etat.vise)) etat = { ...etat, vise: undefined, pres: false };
+  if (table && !garde(etat)) temoin = null; // il a quitté la table, ou il y est seul
   if (table || etat.type === 'salle') {
     const haut = fiche.scrollTop;
     ecrire(); fiche.scrollTop = table && !etat.objet.documents.length ? 0 : haut; // une table que l'on vient de vider se lit depuis son titre
     if (dedans) {
-      const L = contenu.querySelectorAll('.decotes [data-decote]'), suivant = ligne >= 0 ? L[Math.min(ligne, L.length - 1)] : contenu.querySelector(`[data-table="${quoi === 'vider' ? 'reprendre' : quoi}"]`);
+      const L = contenu.querySelectorAll(LIGNES), suivant = ligne >= 0 ? L[Math.min(ligne, L.length - 1)] : contenu.querySelector(`[data-table="${quoi === 'vider' ? 'reprendre' : quoi}"]`);
       (suivant || $('titre-arret')).focus({ preventScroll: ligne < 0 });
     }
   } else { commander(); compter(); }
   signer();
-  scene?.garnir(etat, { marges: cadre(disposer()) });
+  scene?.garnir(pourScene(), { marges: cadre(disposer()) });
 }
 app.addEventListener('click', (e) => { const b = e.target.closest('[data-decote]'); if (b) deposer(b.dataset.decote || (aTable(etat) ? etat.vise : etat.cle)); });
 
-/** L'adresse qui montre une table à quelqu'un d'autre ; rien, si cette page n'en a pas. */
-const lienDe = (table) => reglages.page && `${new URL(reglages.page, document.baseURI).href}#${adresseDe(table)}`;
+/** L'adresse qui montre une table à quelqu'un d'autre, et les deux documents que l'on y a côte à côte ; rien, si cette page n'en a pas. */
+const lienDe = (table, deux) => reglages.page && `${new URL(reglages.page, document.baseURI).href}#${adresseDe(table, deux)}`;
 /** Copie un texte. Si le navigateur, ou le cadre où la page est montrée, refuse le presse-papiers, le texte s'écrit sous les boutons, déjà choisi. */
 async function copier(texte, b, dit) {
   try { await navigator.clipboard.writeText(texte); souffler(dit); } catch {
@@ -429,12 +522,14 @@ const GESTES_TABLE = {
   },
   emporter(b) { emporte = !emporte; b.setAttribute('aria-expanded', String(emporte)); $('emporter').hidden = !emporte; },
   copier(b) { copier(fiches.citations(etat.objet, lienDe(etat.objet)), b, T.table.copiee); },
-  lien(b) { copier(lienDe(etat.objet), b, T.table.lienCopie); },
+  lien(b) { const deux = garde(etat) ? [temoin, etat.vise !== temoin && etat.vise] : []; copier(lienDe(etat.objet, deux), b, deux[1] ? T.table.lienDeux : T.table.lienCopie); },
 };
 app.addEventListener('click', (e) => { const b = e.target.closest('[data-table]'); if (b) GESTES_TABLE[b.dataset.table](b); });
 contenu.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b?.matches('.voir:not([data-suite])')) regarder(!etat.pres);
+  if (b?.dataset.garder) epingler(b.dataset.garder);
+  if (b?.matches('.plier')) { plie = !plie; b.setAttribute('aria-expanded', String(!plie)); b.closest('.garde').classList.toggle('pliee', plie); }
   if (b?.id === 'effacer') { parcours = []; memoire.ecrire(CLE, parcours); scene?.oublier(); ecrire(); $('titre-arret').focus({ preventScroll: true }); }
 });
 
@@ -487,10 +582,12 @@ function surRegard(d) {
   commander(); presenter(); decrire();
   $('annonce').textContent = fiches.nommer(d).slice(0, 2).join('. ');
 }
-/** Un mot bref sous les boutons : ce qui vient de se passer. */
-function souffler(texte) {
+/** Là où l'image se partage : la page y aligne ses deux moitiés, en même temps que le dessin. */
+const surPartage = (x) => canevas.parentElement.style.setProperty('--partage', `${x}px`);
+/** Un mot bref sous les boutons : ce qui vient de se passer. dit : ce qu'entend une personne qui ne voit pas l'image, si c'est autre chose. */
+function souffler(texte, dit = '') {
   const a = $('astuce');
-  a.textContent = texte; espacer(a); a.hidden = false; $('annonce').textContent = a.textContent;
+  a.textContent = texte; espacer(a); a.hidden = false; $('annonce').textContent = dit || a.textContent;
   clearTimeout(souffler.fin);
   souffler.fin = setTimeout(() => { a.hidden = true; }, 2600);
 }
@@ -535,7 +632,7 @@ async function dessiner() {
     let pour = ambiance();
     const place = () => { const r = canevas.parentElement.getBoundingClientRect(); return [r.width, r.height, devicePixelRatio]; };
     const s = await creerScene(canevas, modele, {
-      ambiance: pour, reduit: reduit.matches, place: place().map((x) => x || 1), marges: cadre(marges()), surSurvol, surChoix, surLieu, surRegard, surSon, mots: T.coupureAttendue, molette: !reglages.embedded,
+      ambiance: pour, reduit: reduit.matches, place: place().map((x) => x || 1), marges: cadre(marges()), surSurvol, surChoix, surLieu, surRegard, surPartage, surSon, mots: T.coupureAttendue, molette: !reglages.embedded,
       progres: (recu, total) => { $('jauge').style.width = `${Math.round((recu / total) * 100)}%`; $('attente-compte').textContent = T.recu(recu, total); },
     });
     if (s.moteur.getContext().isContextLost()) throw new Error('Le dessin s’est interrompu avant de commencer.');
@@ -561,7 +658,7 @@ async function dessiner() {
     accorder();
     app.dataset.dessin = 'pret';
     $('attente').hidden = true; $('son').hidden = $('heure').hidden = bas.hidden = false; nommerHeure();
-    s.recadrer(cadre(disposer()));
+    commander(); s.recadrer(cadre(disposer()), pourScene()); accueillirDeux();
     canevas.addEventListener('pointerdown', () => { $('astuce').hidden = true; });
     canevas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); absent(T.dessinCoupe); });
   } catch (e) {
@@ -578,7 +675,7 @@ function absent(texte) {
   $('attente').hidden = $('son').hidden = $('heure').hidden = bas.hidden = true;
   $('avis').textContent = texte; $('avis').hidden = false;
   app.classList.add('liste');
-  if (etat) disposer(); else $('bascule').hidden = $('volet').hidden = true;
+  if (etat) { if (aTable(etat)) ecrire(); disposer(); } else $('bascule').hidden = $('volet').hidden = true;
 }
 
 // « Sans la 3D » : la liste prend toute la page
@@ -589,8 +686,9 @@ function basculer(liste, retenue = true) {
   $('son').hidden = $('heure').hidden = liste || !scene;
   $('bascule').textContent = liste ? T.boutons.avec3d : T.boutons.sans3d;
   if (retenue) memoire.ecrire(CLE_LISTE, liste);
+  if (aTable(etat)) ecrire(); // seule, la liste montre aussi les images, et le document que l'on garde
   const m = disposer();
-  if (!liste) { if (scene) scene.aller(etat, { saut: true, marges: cadre(m) }); else dessiner(); }
+  if (!liste) { if (scene) scene.aller(pourScene(), { saut: true, marges: cadre(m) }); else dessiner(); }
 }
 $('bascule').addEventListener('click', () => { if (!etat) return; basculer(!listeSeule()); if ($('bascule').hidden) canevas.focus({ preventScroll: true }); else $('bascule').focus(); });
 
@@ -600,7 +698,7 @@ try {
   const [coupures, numeros, piles, resumes, sources] = await Promise.all([...['clippings', 'issues', 'piles', `summaries.${reglages.lang}`].map((f) => recevoirJson(`data/${f}.json`)), reglages.images === 'omeka' ? recevoirJson('sources.json') : null]);
   if (sources) declarerSources(sources);
   modele = construire(LIEU, M, { coupures, numeros, piles, resumes });
-  fiches = creerFiches(modele, T, M, { vu, parcours: () => parcours, suite: () => etat.suite || 0, doigt: () => doigt.matches, petit: () => debout.matches && doigt.matches, accueil: () => accueil, nuit, decote: (cle) => decote.a(cle), remis: () => remis.length, emporte: () => emporte });
+  fiches = creerFiches(modele, T, M, { vu, parcours: () => parcours, suite: () => etat.suite || 0, doigt: () => doigt.matches, petit: () => debout.matches && doigt.matches, accueil: () => accueil, nuit, decote: (cle) => decote.a(cle), remis: () => remis.length, emporte: () => emporte, temoin: () => (listeSeule() && garde(etat) ? temoin : null), plie: () => plie });
   decote = creerDecote(modele, { lire: () => memoire.lire(CLE_TABLE, null), ecrire: (x) => memoire.ecrire(CLE_TABLE, x) }); decote.relire();
   parcours = memoire.lire(CLE, []).filter((cle) => modele.cles.has(cle));
   montrer({ premier: true });

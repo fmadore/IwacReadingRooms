@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adresseDe, creerDecote, motsCommuns, ordonner, PLACES, tableVenue } from '../../asset/js/decote.js';
-import { empiler, etaler } from '../../asset/js/etalage.js';
+import { empiler, etaler, lever } from '../../asset/js/etalage.js';
 import fr from '../../asset/js/textes/fr.js';
 import { openRoom, ROOMS } from './room.mjs';
 
@@ -60,6 +60,13 @@ for (const id of ROOMS) {
     assert.deepEqual(received.documents.map((d) => d.cle), keys);
     assert.ok(received.venue && table.meme(received.documents));
     assert.equal(tableVenue(model, 'table=nowhere,salle'), null);
+    // It can also name two of them, to be seen side by side: the one kept in view, then the one facing it.
+    const [a, b, c] = keys, two = (address_) => tableVenue(model, address_).deux;
+    assert.deepEqual([received.deux, two(adresseDe(model.table, [b, c])), two(`${address}&garde=${b}`)], [null, [b, c], [b, a]]);
+    assert.deepEqual(tableVenue(model, adresseDe(model.table, [b, c])).documents.map((d) => d.cle), keys);
+    for (const wrong of [`&garde=nowhere&face=${a}`, '&garde=', `&face=${a}`]) assert.equal(two(address + wrong), null, wrong);
+    for (const wrong of ['nowhere', b, '']) assert.deepEqual(two(`${address}&garde=${b}&face=${wrong}`), [b, a], `facing “${wrong}”`);
+    assert.equal(two(`table=${a}&garde=${a}&face=${a}`), null, 'one document faces nothing');
     assert.equal(tableVenue(model, `table=${documents.slice(0, PLACES + 4).join(',')}`).documents.length, PLACES);
     table.vider();
   });
@@ -73,7 +80,7 @@ for (const id of ROOMS) {
   // The largest sheets, small ones, and the sizes this room really holds.
   const real = definition.titres.flatMap((t) => (t.l && t.h ? [[t.l, t.h]] : [])), SIZES = [[[29.7, 42]], [[21, 14.8], [29.7, 42], [14.8, 21]], [[42, 29.7], [21, 29.7]], ...(real.length ? [real] : [])];
   test(`${id}: spread out, documents lie on the table and show their name and date`, () => {
-    for (const sizes of SIZES) for (let n = 1; n <= PLACES; n++) for (const view of [[1440, 750], [800, 550], [390, 480], [740, 300]]) {
+    for (const sizes of SIZES) for (let n = 1; n <= PLACES; n++) for (const view of [[1440, 750], [800, 550], [390, 480], [740, 300], [720, 750], [400, 470], [390, 330]]) { // the last three: beside or under a document kept in view
       const docs = Array.from({ length: n }, (_, i) => ({ l: sizes[i % sizes.length][0], h: sizes[i % sizes.length][1], id: 1234 + i * 57 }));
       const places = etaler(docs, P, view), what = (i) => `${n} documents, ${view.join(' × ')}, number ${i + 1}`;
       assert.equal(places.length, n);
@@ -85,6 +92,9 @@ for (const id of ROOMS) {
         // A document's name and date are written at its top left: nothing above it may cover them.
         const l = (s.d - s.g) * 0.42;
         for (const o of sides) if (o.y > s.y) assert.ok(o.g >= s.g + l || o.d <= s.g || o.h >= s.h + 4 || o.b <= s.h, `${what(i)}: its name is hidden`);
+        // The one being read comes to the top: nothing hides a word of it.
+        const read = structuredClone(places); lever(docs, read, i);
+        for (const [j, o] of sides.entries()) if (j !== i && o.g < s.d && o.d > s.g && o.h < s.b && o.b > s.h) assert.ok(read[i].y > read[j].y, `${what(i)}: number ${j + 1} still lies on it`);
       }
     }
   });

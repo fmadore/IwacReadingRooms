@@ -127,6 +127,6 @@ export default {
     nuit: { allume: [1, 0, 1, 0], oeil: { table: 0.32, 'titre-togo-presse': 1.5, 'rendez-vous': 1.12, 'titre-lexpress': 1.12, 'titre-le-point': 1.45, 'vrac-carton': 1.12, 'vrac-chaise': 1.15, 'vrac-sol': 1.12, 'vrac-tri': 1.15, 'vrac-travee': 2.0, 'vrac-acier': 1.9 } },
   },
   /** Ce qu'il faut recevoir pour dessiner, en octets : formes, lumière, matières, images. tests/js/rooms.test.mjs le recompte. */
-  poids: { jour: 5630101, nuit: 5618747 },
+  poids: { jour: 5630244, nuit: 5618890 },
 
 };

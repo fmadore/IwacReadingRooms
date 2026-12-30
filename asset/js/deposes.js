@@ -11,9 +11,11 @@ import { pageEnVrac, placeCoupure, feuilleDe, feuilleCopiee } from './figurees.j
 import { attendreImage } from './matieres.js';
 import { vraie } from './vrais.js';
 import { lireImage, aPlusFin } from './images.js';
-import { etaler, empiler } from './etalage.js';
+import { etaler, empiler, lever } from './etalage.js';
 
 const LOIN = 20, PRES = 40, NETS = 3; // points par centimètre : posé, et regardé de près ; combien restent prêts dans le détail
+/** À qui se montre un document, quand l'image se partage : le témoin à l'un des deux yeux, les autres à l'autre (scene.js, « decouper »). La salle se montre aux deux. */
+export const COUCHES = { temoin: 1, autres: 2 };
 const doux = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 export function creerDeposes(table, { demander = () => {} } = {}) {
@@ -75,11 +77,13 @@ export function creerDeposes(table, { demander = () => {} } = {}) {
 
   // ---------------------------------------------------------------- disposer
   const place = (p) => ({ x: p.x, y: p.y, z: p.z, r: p.tour || 0, force: p.force, tasse: p.tasse });
+  function montrerA(p) { const n = p.temoin ? COUCHES.temoin : COUCHES.autres; if (p.couche !== n) { p.couche = n; p.g.traverse((o) => o.layers.set(n)); } }
   let mode = 'etale';
   /** Ce qui doit être sur la table, et comment. documents : dans l'ordre. forme : [largeur, hauteur] de l'image, si on les étale ; bord : jusqu'où va le document que l'on a en main, s'ils font une pile à côté.
    *  masque(d, copie) : ceux qui ne se montrent pas, parce qu'on les a déjà sous les yeux. depuis(d) : d'où vient un document que l'on ne voyait pas sur la table.
+   *  temoin : la clé de celui que l'on garde sous les yeux ; aPart : il reste où il est, et les autres se passent de lui. lu : la clé de celui que l'on lit de près, qui passe par-dessus les autres.
    *  Rend le mouvement qui y mène { bouge, pas, fin }, ou null si rien ne change. */
-  function disposer(documents, { forme, bord = null, masque = () => false, depuis = () => null }) {
+  function disposer(documents, { forme, bord = null, masque = () => false, depuis = () => null, temoin = null, aPart = false, lu = null }) {
     const pris = new Set(), veut = new Map();
     for (const d of documents) {
       const ex = d.objet.exemplaire, copie = d.type === 'coupure' && (!ex || pris.has(ex)); // deux coupures d'un même journal : la seconde est une copie
@@ -87,17 +91,20 @@ export function creerDeposes(table, { demander = () => {} } = {}) {
       let p = objets.get(d.cle);
       if (p && p.copie !== copie) { jeter(p); p = null; }
       if (!p) { p = Object.assign(d.type === 'numero' ? numero(d.objet) : coupure(d.objet, copie), { cle: d.cle, id: Number(d.objet.id), copie, neuf: true, la: false }); p.g.visible = false; objets.set(d.cle, p); if (p.peindre) peindreBientot(p); }
-      p.d = d; veut.set(d.cle, p);
+      p.d = d; p.temoin = d.cle === temoin; veut.set(d.cle, p); montrerA(p);
     }
-    const vus = [...veut.values()].filter((p) => !masque(p.d, p.copie)), places = bord === null ? etaler(vus, LIEU.plateau, forme) : empiler(vus, LIEU.plateau, bord), M = [];
+    const tous = [...veut.values()].filter((p) => !masque(p.d, p.copie)), lui = aPart ? tous.find((p) => p.temoin) : null, vus = tous.filter((p) => p !== lui);
+    if (lui && !lui.la) { const v = { ...etaler(tous, LIEU.plateau, forme)[tous.indexOf(lui)], force: 1 }; Object.assign(lui, { la: true, neuf: false, vers: v }); lui.g.visible = true; lui.placer(v.x, v.y, v.z, v.r, 1, v.tasse); }
+    const places = bord === null ? etaler(vus, LIEU.plateau, forme) : empiler(vus, LIEU.plateau, bord), M = [];
     mode = bord === null ? 'etale' : 'pile';
+    const i = vus.findIndex((p) => p.cle === lu); if (i >= 0 && mode === 'etale') lever(vus, places, i);
     vus.forEach((p, i) => {
       const v = { ...places[i], force: 1 };
       const de = p.la ? place(p) : { r: 0, force: 1, tasse: 0, ...(depuis(p.d) || (p.neuf ? { x: v.x, y: v.y + 12, z: v.z + 7, r: v.r + 0.06, force: 0 } : { x: 0, y: 0, z: 0 })) }; // il arrive, ou il revient de la main
       Object.assign(p, { la: true, neuf: false, vers: v }); p.g.visible = true;
-      if (['x', 'y', 'z', 'r', 'force', 'tasse'].every((k) => Math.abs(de[k] - v[k]) < 1e-3)) p.placer(v.x, v.y, v.z, v.r, 1, v.tasse); else M.push({ p, de, v });
+      if (['x', 'y', 'z', 'r', 'force', 'tasse'].every((k) => Math.abs(de[k] - v[k]) < 1e-3)) p.placer(v.x, v.y, v.z, v.r, 1, v.tasse); else M.push({ p, de, v, dessus: ['x', 'z', 'r', 'force'].every((k) => Math.abs(de[k] - v[k]) < 1e-3) });
     });
-    for (const p of objets.values()) if (!vus.includes(p)) {
+    for (const p of objets.values()) if (!vus.includes(p) && p !== lui) {
       const parti = !veut.has(p.cle);
       if (parti && p.la) { const de = place(p); M.push({ p, de, v: { ...de, y: de.y + 5, z: 82, force: 0 }, fin: jeter }); } else if (parti) jeter(p);
       if (!parti) { p.la = p.neuf = false; p.g.visible = false; } // on l'a en main
@@ -105,16 +112,16 @@ export function creerDeposes(table, { demander = () => {} } = {}) {
     if (!M.length) return null;
     return {
       pas(t) {
-        M.forEach(({ p, de, v }, i) => {
+        M.forEach(({ p, de, v, dessus }, i) => {
           const t0 = M.length > 1 ? (0.28 * i) / (M.length - 1) : 0, s = doux((t - t0) / 0.72), k = (a) => de[a] + (v[a] - de[a]) * s; // l'un après l'autre
-          p.placer(k('x'), k('y'), k('z'), k('r'), k('force'), k('tasse'), Math.sin(Math.PI * s) * Math.min(4.5, 0.09 * Math.hypot(v.x - de.x, v.z - de.z)));
+          p.placer(k('x'), dessus ? (t < 0.5 ? de.y : v.y) : k('y'), k('z'), k('r'), k('force'), k('tasse'), Math.sin(Math.PI * s) * Math.min(4.5, 0.09 * Math.hypot(v.x - de.x, v.z - de.z)));
         });
       },
       fin() { for (const { p, fin } of M) fin?.(p); },
     };
   }
 
-  const vus = () => [...objets.values()].filter((p) => p.la);
+  const vus = () => [...objets.values()].filter((p) => p.la && !p.temoin); // le témoin a son œil à lui : pour l'autre, il n'est pas sur la table
   /** Ce qu'occupe un document posé, signet compris : [gauche, droite, fond, avant, hauteur]. */
   const cadre = (p, m = 0) => [p.vers.x - p.l / 2 - m, p.vers.x + p.l / 2 + m, p.vers.z - p.h / 2 - p.haut - m, p.vers.z + p.h / 2 + p.bas + m, p.vers.y + p.e];
   const autour = (l) => l.reduce((a, b) => [Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3]), Math.max(a[4], b[4])], [1e9, -1e9, 1e9, -1e9, 0]);
@@ -133,20 +140,22 @@ export function creerDeposes(table, { demander = () => {} } = {}) {
     /** Tout ce qui est étalé, pour le cadrer. */
     points: () => coins(autour(vus().map((p) => cadre(p, 0.6)))),
     etendue: () => autour(vus().map((p) => cadre(p))),
-    /** Un seul, comme si on l'avait en main : ce qu'il faut voir, et où commencer à le lire. */
+    /** Un seul, comme si on l'avait en main : ce qu'il faut voir, où commencer à le lire, et jusqu'où il va. */
     seul(cle) {
       const p = objets.get(cle); if (!p?.la) return null;
       const { x, z, y } = p.vers, q = p.coupure;
-      return { points: coins([x - p.l / 2 - 0.6, x + p.l / 2 + 0.6, z - p.h / 2 - 0.6, z + p.h / 2 + 0.6, y + p.e]), lieu: q ? { x: x - p.l / 2 + q.x + q.l / 2, z: z - p.h / 2 + q.y, l: q.l, y: y + p.e } : { x, z: z - p.h / 2, l: p.l, y: y + p.e } };
+      return { points: coins([x - p.l / 2 - 0.6, x + p.l / 2 + 0.6, z - p.h / 2 - 0.6, z + p.h / 2 + 0.6, y + p.e]), numero: !q, bornes: [x - p.l / 2, x + p.l / 2, z - p.h / 2, z + p.h / 2],
+        lieu: q ? { x: x - p.l / 2 + q.x + q.l / 2, z: z - p.h / 2 + q.y, l: q.l, y: y + p.e } : { x, z: z - p.h / 2, l: p.l, y: y + p.e } };
     },
     /** Des boîtes à toucher : une par document étalé, ou une pour toute la pile. */
     boites: () => (mode === 'etale' ? vus().map((p) => ({ ...boite(cadre(p), p.vers.y), document: p.d })) : vus().length ? [{ ...boite(autour(vus().map((p) => cadre(p)))), document: null }] : []),
     /** Le document qui est sous ce point de la table. */
     sous(x, z) { let q = null; for (const p of vus()) if (Math.abs(x - p.vers.x) < p.l / 2 && Math.abs(z - p.vers.z) < p.h / 2 && (!q || p.vers.y > q.vers.y)) q = p; return q?.d || null; },
-    /** Dessine un document dans le détail ; les derniers regardés le restent. */
+    /** Dessine un document dans le détail ; les derniers regardés le restent, et le témoin toujours. */
     affiner(cle) {
       const p = objets.get(cle); if (!p?.la) return;
-      affines = [p, ...affines.filter((x) => x !== p)]; for (const x of affines.splice(NETS)) x.emousser();
+      affines = [p, ...affines.filter((x) => x !== p)];
+      const trop = affines.filter((x) => !x.temoin).slice(NETS); affines = affines.filter((x) => !trop.includes(x)); for (const x of trop) x.emousser();
       p.affiner();
     },
     LOIN,

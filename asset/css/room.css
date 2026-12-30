@@ -54,7 +54,7 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .choix a:hover{border-color:var(--encre);text-decoration:underline}
 .choix a:not([aria-current]):hover{background:var(--leve)}
 #tablee b{font-weight:700;font-variant-numeric:tabular-nums}
-#tablee .court{display:none}
+#tablee .court,.commandes .court,.fleche{display:none}
 .choix :is([aria-pressed=true],[aria-expanded=true],[aria-current=true]){background:var(--encre);border-color:var(--encre);color:var(--surface)}
 #son svg{width:1.15rem;height:1.15rem;margin:-.2rem .4rem -.25rem -.1rem;fill:none;stroke:currentColor;stroke-width:1.75}
 #son .plein{fill:currentColor;stroke-linejoin:round}
@@ -75,6 +75,8 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 :root[data-theme=dark] .apercu::before{background-image:var(--nuit)}
 }
 .app[data-dessin=pret] canvas{opacity:1}
+/* ce que l'on quitte s'en va en glissant, par-dessus l'image qui a déjà changé */
+.salle .calque{opacity:1;transition:none;pointer-events:none}
 .app[data-dessin=absent] :is(canvas,.pas){display:none}
 .attente,.astuce,.bulle,.cartel{background:var(--surface);border:1px solid var(--bord-fort);color:var(--encre);font:500 .9375rem/1.4 var(--outil)}
 .attente{position:absolute;left:50%;top:1rem;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);padding:.6rem .9rem;text-align:center}
@@ -90,8 +92,29 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 /* au clavier : le point où l'on prend */
 .mire{position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fdfcfb;box-shadow:0 0 0 2px #13161c;pointer-events:none}
 
+/* un document gardé sous les yeux : l'image se partage, lui d'un côté, les autres de l'autre. --partage : où passe la séparation ; le dessin la déplace */
+.part{position:absolute;z-index:1;inset:0;display:flex;flex-direction:column;pointer-events:none;container-type:inline-size}
+.part>*{pointer-events:auto}
+.lui{right:auto;width:var(--partage,50%);border-right:3px solid var(--surface)}
+.autre{left:var(--partage,50%);border-left:1px solid var(--bord-fort)}
+.bandeau{flex:none;display:flex;align-items:center;gap:.5rem;height:44px;padding-left:clamp(.6rem,1.6vw,1rem);background:var(--surface);border-bottom:1px solid var(--bord-fort)}
+.bandeau p{flex:1;max-height:2.4em;overflow:hidden;font:500 .9375rem/1.2 var(--outil);color:var(--encre-claire)}
+.bandeau b{margin-right:.35em;font:600 1.0625rem/1 var(--etroit);color:var(--encre)}
+@container (max-width:27rem){.bandeau b{display:block;margin:0 0 .1rem}}
+.bandeau button{flex:none;display:grid;place-items:center;width:44px;height:100%;min-height:0;padding:0;border-width:0 0 0 1px;border-color:var(--filet)}
+.bandeau svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.bandeau button:focus-visible{outline-offset:-4px}
+.temoin{flex:1;touch-action:none;cursor:grab}
+.temoin.tenu{cursor:grabbing}
+.app.partage .cartel{display:none}
+.app.partage .astuce{top:calc(44px + .75rem)}
+/* au clavier, l'anneau dit laquelle des deux moitiés suit les flèches */
+.app.partage:not([data-entree=pointeur]) canvas:focus-visible{outline:0;box-shadow:none}
+.app.partage canvas:focus-visible~.autre::after{content:"";flex:1}
+.app.partage:not([data-entree=pointeur]) :is(.temoin:focus-visible,canvas:focus-visible~.autre::after){outline:2px solid #fdfcfb;outline-offset:-5px;box-shadow:inset 0 0 0 8px #13161c}
+
 /* en bas : ce que l'on a devant soi, et comment bouger */
-.bas{position:absolute;left:0;right:var(--cache,0px);bottom:0;display:flex;align-items:flex-end;justify-content:space-between;gap:.75rem;padding:clamp(.6rem,1.6vw,1rem);pointer-events:none}
+.bas{z-index:2;position:absolute;left:0;right:var(--cache,0px);bottom:0;display:flex;align-items:flex-end;justify-content:space-between;gap:.75rem;padding:clamp(.6rem,1.6vw,1rem);pointer-events:none}
 .bas>*{pointer-events:auto}
 .cartel{max-width:29rem;padding:.7rem .95rem .8rem}
 .cartel h2{font:800 1.1875rem/1.2 var(--titre);letter-spacing:-.005em;color:var(--encre-forte);text-wrap:balance;outline:0}
@@ -136,6 +159,9 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
   .app:not(.liste) .fiche{inset:auto 0 0 0;width:auto;height:54%;border-left:0;border-top:1px solid var(--bord-fort);transform:translateY(100%)}
   .app.ouverte:not(.liste) .fiche{transform:none}
   .bas{right:0;bottom:var(--cache,0px)}
+  .lui{right:0;bottom:auto;width:auto;height:var(--partage,50%);border-right:0}
+  .autre{left:0;top:var(--partage,50%);border-left:0}
+  .autre .bandeau{border-top:1px solid var(--bord-fort)}
   .astuce{right:1rem;max-width:calc(100% - 2rem)}
 }
 @media (max-width:640px){.rare{display:none}}
@@ -157,11 +183,37 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
   .app.document:not(.ouverte) .commandes{flex:1 1 100%;gap:.4rem;flex-wrap:nowrap}
   .app.document.pres:not(.ouverte) .commandes{flex-wrap:wrap}
   .gauche{gap:.4rem}
+  /* de près, à la table, deux rangées suffisent, et une seule quand l'image est partagée : ce que l'on lit passe d'abord */
+  .app.pres[data-arret=table] .gauche{display:contents}
+  .app.pres[data-arret=table]:not(.partage) :is(#garder,#ouvrir){order:1}
+  .app.pres[data-arret=table] .paire{margin-left:auto}
   .commandes button.pile{padding-inline:.5rem;font-size:.875rem;letter-spacing:-.01em}
   .quoi{display:none}
   .pile .quoi{display:inline}
   .sens{display:inline-block}
   button:not(.pile) .sens::first-letter{text-transform:uppercase}
+}
+/* de près, à la table, il y a plus de boutons qu'ailleurs : ils se resserrent à mesure que la place manque. L'image partagée, ils tiennent dans la moitié dont ils parlent */
+@media (max-width:1330px){
+  .app.pres[data-arret=table] .quoi{display:none}
+  .app.pres[data-arret=table] .sens{display:inline-block}
+  .app.pres[data-arret=table] .sens::first-letter{text-transform:uppercase}
+}
+@media (max-width:1060px){.app.pres[data-arret=table] .cartel{display:none}}
+@media (max-width:1010px){
+  .app.partage .commandes{gap:.4rem}
+  .app.partage .commandes button{padding-inline:.7rem}
+  .app.partage #reculer .long,.app.partage[data-arret=table] .sens{display:none}
+  .app.partage #reculer .court,.app.partage .fleche{display:block}
+  .app.partage .commandes .paire button{display:grid;place-items:center;width:44px;padding:0}
+  .fleche{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+}
+@media (max-width:830px){.app.pres[data-arret=table] #decote{display:none}} /* on l'a en prenant le document en main */
+@media (max-width:700px){.app.pres[data-arret=table]:not(.partage) .commandes{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}}
+@media (max-width:350px),(max-width:700px) and (min-aspect-ratio:1/1){
+  .app.pres[data-arret=table] .commandes button{padding-inline:.5rem;font-size:.875rem}
+  .app.partage #garder .long{display:none}
+  .app.partage #garder .court{display:block}
 }
 /* ce qu'il y a sur la table a sa place dans l'en-tête : le reste s'efface un peu plus tôt, pour qu'il tienne toujours sur une ligne */
 @media (max-width:850px){.tete:has(#tablee:not([hidden])) :is(.lieu,#heure){display:none}.app[data-dessin=pret]:not(.liste):has(#tablee:not([hidden])) .heure{display:block}}
@@ -176,7 +228,13 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
   .cartel .actes>*{padding-inline:.6rem;font-size:.875rem}
 }
 @media (max-width:356px){.tete{padding-inline:.5rem}.tete h1{font-size:1rem}.choix{gap:.25rem}.choix :is(button,a){padding-inline:.4rem}}
-@media (max-height:460px){.cartel p:not(#cartel-geste){display:none}.cartel{padding-block:.45rem .5rem}}
+@media (max-height:460px){
+  .cartel p:not(#cartel-geste){display:none}
+  .cartel{padding-block:.45rem .5rem}
+  /* un téléphone tenu couché : deux papiers côte à côte ont besoin de toute la hauteur. La croix ramène la bande de titre */
+  .app.partage{grid-template-rows:minmax(0,1fr)}
+  .app.partage .tete{display:none}
+}
 
 /* ---------------------------------------------------------------- la fiche */
 .fil{padding-top:.25rem;font:500 .9375rem/1.4 var(--outil);color:var(--encre-douce)}
@@ -327,13 +385,16 @@ details .note li+li{margin-top:.3rem}
 .decotes{border-top:1px solid var(--encre)}
 .decotes>li{display:flex;flex-direction:column;padding-block:.8rem;border-bottom:1px solid var(--filet)}
 .decotes .vide{margin:-.2rem 0 .6rem}
-.decotes a{text-decoration:none}
-.decotes b{font-weight:600;font-size:1.125rem;line-height:1.35}
-.decotes a:hover b,.decotes .ou a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
-.decotes .ou{display:flex;align-items:center;gap:1rem;margin-top:.35rem;font:400 .9375rem/1.4 var(--outil)}
-.decotes .ou a{flex:1}
-.decotes .ou button{flex:none}
-.decotes button{min-height:40px;padding-block:.35rem}
+:is(.decotes,.garde) a{text-decoration:none}
+:is(.decotes,.garde) b{font-weight:600;font-size:1.125rem;line-height:1.35}
+:is(.decotes,.garde) a:hover b,:is(.decotes,.garde) .ou a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
+:is(.decotes,.garde) .ou{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin-top:.35rem;font:400 .9375rem/1.4 var(--outil)}
+:is(.decotes,.garde) .ou a{flex:1 1 9rem}
+:is(.decotes,.garde) .ou button{flex:none}
+:is(.decotes,.garde) button{min-height:40px;padding-block:.35rem}
+.app:not(.liste) [data-garder]{display:none} /* le dessin a son propre bouton */
+.delai{white-space:nowrap;color:var(--encre)}
+.delai::after{content:" ·"}
 .a-copier>*+*{margin-top:.5rem}
 #a-copier{width:100%;padding:.6rem .7rem;font:400 .9375rem/1.5 var(--outil);color:var(--encre);background:var(--creux);border:1px solid var(--bord-fort);resize:vertical}
 /* sans le dessin, la liste tient lieu de table : les documents y sont côte à côte, avec leur image */
@@ -341,6 +402,27 @@ details .note li+li{margin-top:.3rem}
 @container (min-width:40rem){
   .app:is(.liste,[data-dessin=absent]) .decotes{display:grid;grid-template-columns:1fr 1fr;column-gap:2rem}
   .app:is(.liste,[data-dessin=absent]) .decotes .ou{margin-top:auto;padding-top:.6rem}
+}
+/* celui que l'on garde sous les yeux reste en vue, les autres défilent à côté de lui, ou dessous */
+.deux{--haut:3.1rem;scroll-margin-top:var(--haut)}
+.garde{position:sticky;top:var(--haut);z-index:1;max-height:42dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border-top:3px double var(--encre);border-bottom:12px solid var(--surface);box-shadow:0 3px 0 var(--encre)} /* deux pages blanches se suivraient : une bande les sépare, claire ou sombre comme le reste */
+.garde-tete{position:sticky;top:0;display:flex;align-items:center;gap:.4rem;background:var(--surface)}
+.garde-tete .date{flex:1;padding-block:.4rem}
+.garde-tete button{flex:none;display:grid;place-items:center;width:44px;min-height:44px;padding:0}
+.garde-tete button span{display:none}
+.garde-tete button:focus-visible{outline-offset:-5px} /* au bord, l'anneau serait coupé */
+.garde-tete svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.plier[aria-expanded=true] svg{transform:rotate(180deg)}
+#garde-corps{padding-bottom:.8rem}
+.garde.pliee #garde-corps{display:none}
+.deux .decotes{border-top:0}
+@container (min-width:40rem){
+  .deux{--haut:3.8rem;display:grid;grid-template-columns:1fr 1fr;column-gap:1.5rem;align-items:start}
+  .garde{max-height:calc(100dvh - 8.5rem);border-bottom:3px double var(--encre);box-shadow:none}
+  .garde-tete button{width:auto;padding:.35rem .9rem}
+  .garde-tete button span,.garde.pliee #garde-corps{display:block}
+  .garde-tete button.plier,.garde-tete svg{display:none}
+  .app.liste .deux .decotes{display:block;border-top:3px double var(--encre);border-left:1px solid var(--bord);padding-left:1.5rem}
 }
 .parcours{border-top:3px double var(--encre);padding-top:.7rem}
 .parcours h3{font-size:1.125rem}
@@ -367,10 +449,14 @@ details .note li+li{margin-top:.3rem}
   .tete{padding-inline:0}
   .corps{position:static;overflow:visible}
   .app .fiche.fiche.fiche.fiche{position:static;display:block;width:auto;height:auto;padding:0;border:0;overflow:visible;visibility:visible;transform:none;container-type:normal}
-  .salle,.site,.choix,.astuce,.fiche-tete,.avis,.gestes,.decotes button,.parcours,.pied .clavier,.a-copier{display:none!important}
+  .salle,.site,.choix,.astuce,.fiche-tete,.avis,.gestes,:is(.decotes,.garde) button,.parcours,.pied .clavier,.a-copier{display:none!important}
   .adresse{display:block;margin-top:.35rem;font:400 .875rem/1.4 var(--outil);color:var(--encre-claire);overflow-wrap:anywhere}
   .une :is(img,canvas){width:auto;max-width:100%;max-height:220mm}
-  .decotes>li,.une,.suite li,.sommaire details{break-inside:avoid}
+  .decotes>li,.garde,.une,.suite li,.sommaire details{break-inside:avoid}
+  .deux{display:block}
+  .garde{position:static;max-height:none;overflow:visible;border-bottom:1px solid var(--filet);box-shadow:none}
+  .garde.pliee #garde-corps{display:block}
+  .app.liste .deux .decotes{border-left:0;padding-left:0}
   h2,h3,.date{break-after:avoid}
   .contenu a{color:inherit;text-decoration:none}
 }
@@ -381,8 +467,8 @@ details .note li+li{margin-top:.3rem}
   .tete h1 a::after{content:"";position:absolute;inset:-.5rem 0}
   .fil{padding:0}
   .fil a{min-height:2.75rem}
-  .choix :is(button,a),.cartel .actes>*,.decotes button{min-height:44px}
-  .decotes .ou a{display:inline-block;padding-block:.75rem}
+  .choix :is(button,a),.cartel .actes>*,:is(.decotes,.garde) button{min-height:44px}
+  :is(.decotes,.garde) .ou a{display:inline-block;padding-block:.75rem}
   .site{width:44px;height:44px}
   .fiche-tete button{width:44px;height:44px}
   .pas button{width:50px;height:50px}

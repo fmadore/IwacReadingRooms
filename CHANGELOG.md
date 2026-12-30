@@ -7,11 +7,12 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 ### Added
 
 - **A table to set documents aside.** *Set aside*, on a clipping or an issue, leaves it on the reading table while the reader goes and finds others: a newspaper or an issue in hand slides a little to the side, a clipping from a bound volume leaves a photocopy. The table holds eight documents, side by side: one can compare them, look at each up close and slide to the next, sort them by date, see which keywords several of them share, and copy the list with the address of each record. The browser remembers the table; *Copy the link* shows it to someone else without changing their own. It works in the room, in the list and in the block.
+- **A document kept in view while the others go by.** On the table, *Keep in view* leaves one page on the left, and the others pass beside it: another clipping from the same newspaper, the answer printed a week later, the cover of an issue. The band above each one gives its title and date, and how much time lies between the two. Each page stays where the reader left it, so that no line is lost when looking away. *Keep this one* hands the place over to the page just found. On a telephone the two are one above the other; held sideways, they get the height of the screen. In the list, the kept document stays in place while the others scroll, and folds away on a small screen. *Copy the link* then leads to the same two documents.
 - **The list prints.** On paper, the page is the list alone, without its buttons, and each record is named by its address. Printed from *Without 3D*, a table comes out with the image of each document: a file ready for a class.
 
 ### Changed
 
-- **A page read up close is easier to read.** The eye gets used to the light, as it does over a real page: in the evening ink stands out about a third more and the lamp yellows the paper less; by day the gain is smaller. Covers get half of that, so that their colours and faces stay as printed.
+- **A page read up close is easier to read.** The eye gets used to the light, as it does over a real page: in the evening ink stands out about a third more and the lamp yellows the paper less; by day the gain is smaller. Covers get half of that, so that their colours and faces stay as printed. It depends on where the page lies: one in the shade is brightened, one under the lamp is not burnt.
 - Images from the collection are cleaned up to three at a time, and each one faster: a table of eight documents is ready in half the time.
 
 ### Fixed

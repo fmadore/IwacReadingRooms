@@ -40,6 +40,14 @@ export function etaler(docs, plateau, [largeur, hauteur]) {
   return essais.reduce((a, b) => (note(b) > note(a) ? b : a)).places;
 }
 
+/** Celui que l'on lit, le i-ème, passe par-dessus les voisins qui le cachent. Change ces places. */
+export function lever(docs, places, i) {
+  const a = places[i], d = docs[i], sur = places.flatMap((b, j) => (j !== i && b.y >= a.y && Math.abs(b.x - a.x) < (d.l + docs[j].l) / 2 && Math.abs(b.z - a.z) < (d.h + docs[j].h) / 2 ? [j] : []));
+  if (!sur.length) return;
+  a.y = Math.max(...sur.map((j) => places[j].y + (docs[j].e || 0))) + 0.9; a.tasse = 0;
+  for (const j of sur) places[j].tasse = 2.8;
+}
+
 /** En pile, à droite du document que l'on a en main. bord : jusqu'où va ce document. Le dernier est dessus. */
 export function empiler(docs, plateau, bord) {
   const large = Math.max(0, ...docs.map((d) => d.l)), long = Math.max(0, ...docs.map((d) => d.h)), x = Math.min(plateau.bout - large / 2, bord + 3 + large / 2), z = Math.max(6, plateau.devant + long / 2 + 2.4);

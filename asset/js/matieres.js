@@ -54,6 +54,8 @@ const SOMMET = `
   #endif
   const float YS[ 4 ] = float[ 4 ]( 79.0, 92.0, 110.0, 134.0 );
   vec3 releve( ivec3 i, int d ) { return texelFetch( uSondes, ivec2( i.x * 6 + d, i.y * 5 + i.z ), 0 ).rgb; }
+  uniform vec2 uPic; // sous la lampe, un papier recevrait neuf fois ce qu'il reçoit au milieu de la table, et pâlirait : au-delà de tant, on ne lui laisse que telle part. « clarteA », dans salle.js, fait de même
+  float serrer( float y ) { return y > uPic.x ? ( uPic.x + ( y - uPic.x ) * uPic.y ) / y : 1.0; }
   /** Lumière reçue en p dans la direction n, d'après les relevés faits au-dessus de la table. */
   void sonder( vec3 p, vec3 n, out vec3 e, out vec4 dir ) {
     float gx = clamp( ( p.x - uSx.x ) / uSx.y, 0.0, uSx.z - 1.001 ), gz = clamp( ( p.z - uSz.x ) / uSz.y, 0.0, uSz.z - 1.001 );
@@ -67,7 +69,7 @@ const SOMMET = `
     vec3 a = n * n; e = a.x * ( n.x > 0.0 ? six[ 0 ] : six[ 3 ] ) + a.y * ( n.y > 0.0 ? six[ 1 ] : six[ 4 ] ) + a.z * ( n.z > 0.0 ? six[ 2 ] : six[ 5 ] );
     e = mix( e, ( six[ 0 ] + six[ 1 ] + six[ 2 ] + six[ 3 ] + six[ 4 ] + six[ 5 ] ) / 6.0, MOYENNE ); // la table éclairée renvoie de la lumière sur ce qui lui tourne le dos
     vec3 q = vec3( clarte( six[ 0 ] ) - clarte( six[ 3 ] ), clarte( six[ 1 ] ) - clarte( six[ 4 ] ), clarte( six[ 2 ] ) - clarte( six[ 5 ] ) );
-    float l = length( q ); dir = vec4( q / max( l, 1e-6 ), clamp( l / max( clarte( e ) * 1.6, 1e-6 ), 0.0, 1.0 ) );
+    float l = length( q ); dir = vec4( q / max( l, 1e-6 ), clamp( l / max( clarte( e ) * 1.6, 1e-6 ), 0.0, 1.0 ) ); e *= serrer( clarte( e ) );
   }
   #endif
   vec3 deplier( vec2 e ) { e = e * 2.0 - 1.0; vec3 v = vec3( e, 1.0 - abs( e.x ) - abs( e.y ) ); if ( v.z < 0.0 ) v.xy = ( 1.0 - abs( v.yx ) ) * vec2( v.x < 0.0 ? -1.0 : 1.0, v.y < 0.0 ? -1.0 : 1.0 ); return normalize( v ); }
@@ -402,10 +404,16 @@ export class Tirage {
     this.moteur.setRenderTarget(vers);
     this.moteur.render(this.scene, this.cam);
   }
-  /** prise : 0 pour une image neuve ; ensuite, chaque prise s'ajoute à la moyenne. */
-  rendre(scene, cam, prise = 0) {
-    const g = this.moteur, n = this.niveaux, auto = g.autoClear;
-    g.setRenderTarget(this.image); g.clear(); g.render(scene, cam);
+  /** vues : qui regarde quelle part de l'image, [{ cam, part, avant, developper }]. part : [x, y, largeur, hauteur] en pixels, depuis le bas à gauche ; rien, pour toute l'image. avant et developper : ce qu'il faut régler avant de la dessiner, puis de la développer.
+   *  prise : 0 pour une image neuve ; ensuite, chaque prise s'ajoute à la moyenne. */
+  rendre(scene, vues, prise = 0) {
+    const g = this.moteur, n = this.niveaux, auto = g.autoClear, { image } = this;
+    for (const { cam, part, avant } of vues) {
+      avant();
+      image.scissorTest = !!part; if (part) image.scissor.set(...part);
+      g.setRenderTarget(image); g.clear(); g.render(scene, cam);
+    }
+    image.scissorTest = false;
     g.autoClear = false;
     this.ajoute.uniforms.t.value = this.image.texture; this.ajoute.uniforms.part.value = 1 / (prise + 1); this.passer(this.ajoute, this.somme);
     g.autoClear = auto;
@@ -417,7 +425,12 @@ export class Tirage {
     for (let i = n.length - 1; i > 0; i--) { m.t.value = n[i].texture; m.pas.value.set(1 / n[i].width, 1 / n[i].height); m.force.value = 0.9; this.passer(this.monte, n[i - 1]); }
     g.autoClear = auto;
     this.fin.uniforms.t.value = this.somme.texture; this.fin.uniforms.halo.value = n[0].texture;
-    this.passer(this.fin, null);
+    for (const { part, developper } of vues) {
+      developper();
+      g.setScissorTest(!!part); if (part) g.setScissor(...part);
+      this.passer(this.fin, null);
+    }
+    g.setScissorTest(false);
   }
   liberer() { this.image?.dispose(); this.somme?.dispose(); for (const n of this.niveaux) n.dispose(); this.niveaux = []; }
 }

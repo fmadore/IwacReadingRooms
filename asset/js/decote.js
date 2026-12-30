@@ -12,13 +12,15 @@ export const ordonner = (documents, parDate) => (parDate ? [...documents].sort(a
 /** Les documents que nomme une liste de clés : sans doublon ni inconnu, et pas plus que la table n'en tient. */
 export const nommes = (modele, cles) => [...new Set(cles)].map((cle) => ({ cle, ...modele.cles.get(cle) })).filter((d) => d.type === 'coupure' || d.type === 'numero').slice(0, PLACES);
 
-/** La table de quelqu'un d'autre, telle qu'un lien la donne (« table=…,… ») ; rien si le lien ne nomme aucun document de la salle. */
+/** La table de quelqu'un d'autre, telle qu'un lien la donne (« table=…,… ») ; rien si le lien ne nomme aucun document de la salle.
+ *  Il peut en montrer deux côte à côte (« &garde=…&face=… ») : deux, leurs clés, d'abord celui que l'on garde sous les yeux. */
 export function tableVenue(modele, cle) {
-  const trouves = nommes(modele, cle.replace(/^table=/, '').split(','));
-  return trouves.length ? { id: 'table', trouves, documents: trouves, parDate: false, venue: true } : null;
+  const q = new URLSearchParams(cle), trouves = nommes(modele, (q.get('table') || '').split(',')), cles = trouves.map((d) => d.cle), lui = q.get('garde');
+  const face = [q.get('face'), ...cles].find((x) => x !== lui && cles.includes(x));
+  return trouves.length ? { id: 'table', trouves, documents: trouves, parDate: false, venue: true, deux: cles.includes(lui) && face ? [lui, face] : null } : null;
 }
-/** Ce que dit l'adresse d'une table : les documents, dans l'ordre où on les voit. */
-export const adresseDe = (table) => (table.documents.length ? `table=${table.documents.map((d) => d.cle).join(',')}` : 'table');
+/** Ce que dit l'adresse d'une table : les documents, dans l'ordre où on les voit ; et les deux que l'on a côte à côte, s'il y en a. */
+export const adresseDe = (table, [lui, face] = []) => (table.documents.length ? `table=${table.documents.map((d) => d.cle).join(',')}${lui ? `&garde=${lui}` : ''}${lui && face ? `&face=${face}` : ''}` : 'table');
 
 /** Les mots-clés que partagent les notices de plusieurs coupures, le plus partagé d'abord : [mot, combien de coupures]. */
 export function motsCommuns(documents) {

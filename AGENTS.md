@@ -115,6 +115,9 @@ The code and its comments are in French. The words that matter:
 | `cote`, `ecarter` | the newspaper or issue in hand slides a little to the side when it is set aside (`COTE` in `table.js`) |
 | `deposes`, `etaler`, `empiler` | the documents lying on the table; spread out, or in a pile beside the one in hand |
 | `plateau` | the free part of the table |
+| `temoin`, « garder sous les yeux » | the document kept in view on the left (above, on a narrow screen) while the others go by |
+| `partage`, `couche` | the picture in two halves, and where the line between them passes; one above the other |
+| `loupe`, `lectures` | the place on the page being read; the places left on the others |
 | `vrais`, `figurees`, `hachures` | what comes from the collection as it is; the pages drawn around it; the hatching |
 | `net`, `mettre au net` | cleaning an image: even paper, dark ink, a straight cover |
 | `ambiance`, `jour`, `nuit` | the light: day, evening |
@@ -124,7 +127,15 @@ The code and its comments are in French. The words that matter:
   shared table never touches the reader's own.
 - **On the table, a loose newspaper or an issue is the thing itself; a clipping from a volume is a photocopy**
   (`feuilleDe` in `figurees.js`), because the volume goes back to its shelf. `etalage.js` decides where each one lies: only
-  numbers, tested without a browser. It never hides a document's name and date.
+  numbers, tested without a browser. It never hides a document's name and date, and `lever` brings the one being read to the top.
+- **Two documents side by side are two views of one table, not two scenes.** `decouper()` in `scene.js` lists who looks at which
+  part of the canvas; `COUCHES` in `deposes.js` hides the kept document from one eye and the others from the other. Nothing
+  moves the kept document: the others spread out without it. The page (`#lui`, `#autre`) draws the bands and the line, and
+  follows the drawing through `surPartage`; `app.js` owns `temoin`, and `partage()` says whether it shows.
+- **A reader never loses their line.** A page slid by hand is found again where it was left (`lectures`), measured from its own
+  corner, because it may have moved on the table meanwhile. What changes the shape of the picture keeps the top of what was read.
+- **A link can name the two** (`&garde=a&face=b`, `tableVenue` in `decote.js`). It shows them once: coming back to that address does not
+  start the comparison again.
 - **An image comes from the collection when a document is opened.** `images.js` asks Omeka for its "large" file, then
   the IIIF service for a finer one when the reader looks closely; if the first fails, the second takes its place. A worker
   (`net-ouvrier.js`) cleans it: one image at a time each, three workers at most, the last request first, but never a finer
@@ -132,7 +143,7 @@ The code and its comments are in French. The words that matter:
   demand. While an image is on its way, the page says so in blue between its brackets; if it does not come, the page says
   that too. Ask IIIF for `!1600,1600` (at most this size): a fixed width answers 400 when the original is narrower.
 - **On paper, only the list remains** (`@media print` in `room.css`): no drawing, no button, and `.adresse` names each
-  record, since a link leads nowhere there. A new control in the list needs a place in that rule.
+  record, since a link leads nowhere there. A new control in the list needs a place in that rule, and what folds on screen prints whole.
 - **In the list, the documents come first.** What copies or shares a table is folded into one button, and what empties it is
   at the very end, far from the others.
 - **A script that asks islam.zmo.de for many images or records does it one request at a time.** The site closes the
@@ -143,7 +154,8 @@ The code and its comments are in French. The words that matter:
   others: the evening lamp is strong, and a page under it would burn.
 - **Reading up close has its own light** (`lire` in `AMBIANCES`, `scene.js`; `oeil.lit` says how far the eye has got used to it):
   more contrast, and less yellow in the evening. Set it on the palest newspaper, then check a cover: covers take half of it,
-  for the faces in their photographs.
+  for the faces in their photographs. `clarteA` in `salle.js` tells the eye how bright it is where the page lies, and must
+  repeat what `sonder` does in `matieres.js`: `pic` holds back the lamp there, which gives up to nine times the light of the middle of the table.
 - **A weight in `definition.js` is a byte count**, used by the progress bar. `npm test` recounts it.
 - Storage: `iwac-reading-rooms-<room>-parcours` (documents opened), `iwac-reading-rooms-<room>-table` (documents set
   aside: `{ documents: [identifiers], ordre: 'trouvaille' | 'date' }`) and `iwac-reading-rooms-liste` (list preferred).

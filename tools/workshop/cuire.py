@@ -6,6 +6,7 @@ import sys, os, json, struct, subprocess, zlib, time
 import numpy as np
 from PIL import Image
 from geo import MATIERES, NUM, unit
+from sondes import deterrer
 from chemins import ICI, DATA, IMG, LOCAL
 W, EXE = LOCAL, os.path.join(ICI, 'lumiere', 'target', 'release', 'lumiere' + ('.exe' if os.name == 'nt' else '')); ESSAI = '--essai' in sys.argv; QUAND = [a for a in sys.argv[1:] if a in ('jour', 'nuit')]; F32 = np.float32; T0 = time.time()
 dire = lambda *a: print(f'{time.time() - T0:5.1f} s ', *a, flush=True)
@@ -180,7 +181,7 @@ for q in QUAND:
         for _ in range(24): m = w[..., 0] == 0; c2, w2 = lisser(c), lisser(w); c[m] = (c2 / np.maximum(w2, 1e-9))[m]; w[m] = (w2[m] > 0)
         sorties[nom] = filtrer(c, *((2.4, 6) if nom != 'sol' else (1.2, 4) if ESSAI else (2.6, 9)))
     Image.fromarray(coder(sorties['sol'] + fond)).save(f'{IMG}/lumiere-sol-{q}.webp', quality=97, method=6); l4, h4 = L // 4, HAUT // 4; pl4 = PR // 4; at = np.zeros((h4 * 3 + l4, pl4, 3)); at[:h4] = sorties['gauche']; at[h4:2 * h4] = sorties['droite']; at[2 * h4:3 * h4, :l4] = sorties['fond']; at[2 * h4:3 * h4, 100:100 + l4] = sorties['devant']; at[3 * h4:] = sorties['plafond'].transpose(1, 0, 2); Image.fromarray(coder(at + fond)).save(f'{IMG}/lumiere-murs-{q}.webp', lossless=True, quality=100, method=6)   # sans perte : en blocs, un mur lisse se couvre de carrés
-    J['sondes'] = J.get('sondes', dict(x=SX, y=SY, z=SZ)); J['sondes'][q] = [round(float(x), 5) for x in e[d:, :3].ravel()]; dire(q, 'écrit :', TAIL['lumiere-' + q] // 1024, 'Ko,', os.path.getsize(f'{IMG}/lumiere-sol-{q}.webp') // 1024, '+', os.path.getsize(f'{IMG}/lumiere-murs-{q}.webp') // 1024, 'Ko')
+    J['sondes'] = J.get('sondes', dict(x=SX, y=SY, z=SZ)); J['sondes'][q] = deterrer(e[d:, :3], (len(SX), len(SY), len(SZ)))[0]; dire(q, 'écrit :', TAIL['lumiere-' + q] // 1024, 'Ko,', os.path.getsize(f'{IMG}/lumiere-sol-{q}.webp') // 1024, '+', os.path.getsize(f'{IMG}/lumiere-murs-{q}.webp') // 1024, 'Ko')
 
 # ---- 4. fichiers de la page
 autre = json.load(open(DATA + '/salle.json', encoding='utf-8')) if os.path.exists(DATA + '/salle.json') else {}   # une seule lumière refaite : l'autre reste celle de la page, si les sommets sont les mêmes

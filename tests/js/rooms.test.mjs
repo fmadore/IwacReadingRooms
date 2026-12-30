@@ -54,6 +54,15 @@ for (const id of ROOMS) {
     for (const n of model.numeros) assert.ok(drawn.has(n.f), n.f);
   });
 
+  test(`${id}: every light reading above the table sees some light`, () => {
+    // One that fell inside a book reads nothing, and darkens the papers beside it: tools/workshop/sondes.py mends it.
+    const { sondes } = json('data/salle.json'), count = sondes.x.length * sondes.y.length * sondes.z.length;
+    for (const light of ['jour', 'nuit']) {
+      assert.equal(sondes[light].length, count * 18, light);
+      for (let i = 0; i < count; i++) assert.ok(sondes[light].slice(i * 18, i * 18 + 18).some((v) => v > 0), `${light}, reading ${i}`);
+    }
+  });
+
   test(`${id}: it holds no scan, only the thumbnails seen from across the room`, () => {
     for (const f of fs.readdirSync(file('.'), { recursive: true })) assert.ok(!/(^|[\\/])(coupures|unes)[\\/]/.test(f), f);
   });
