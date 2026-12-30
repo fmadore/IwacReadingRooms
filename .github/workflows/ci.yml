@@ -211,6 +211,10 @@ jobs:
       - name: Download and verify Omeka S ${{ matrix.omeka }}
         run: bash .github/scripts/fetch-omeka.sh ${{ matrix.omeka }}
 
+      # The addresses of islam.zmo.de are IWAC-SEO's: the two modules must agree.
+      - name: Put IWAC-SEO beside it
+        run: bash .github/scripts/fetch-iwac-seo.sh
+
       # The folder's name is the module's namespace.
       - name: Put the module in it
         run: |

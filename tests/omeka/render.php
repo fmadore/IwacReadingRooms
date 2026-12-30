@@ -13,7 +13,8 @@ declare(strict_types=1);
  * the block can be edited and saved, whether French reaches the page. This does.
  *
  * The release directory must be disposable and hold the module as modules/IwacReadingRooms:
- * config/database.ini and config/local.config.php are rewritten. The database must exist and be
+ * config/database.ini and config/local.config.php are rewritten. With IWAC-SEO unpacked in
+ * modules/IwacSeo, the two are also tried together, as on islam.zmo.de; without it, that part is left out. The database must exist and be
  * empty; nothing is dropped, and a database that already holds tables is refused.
  *
  * Environment: OMEKA_DB_HOST (127.0.0.1), OMEKA_DB_PORT, OMEKA_DB_USER, OMEKA_DB_PASSWORD,
@@ -134,6 +135,7 @@ foreach ($sites as $slug => [$title, $locale, $heading, $introduction]) {
     ]);
     $services->get('Omeka\Settings\Site')->set('locale', $locale, $id);
 }
+$api->create('sites', ['o:title' => 'Private', 'o:slug' => 'private', 'o:theme' => 'default', 'o:is_public' => false]);
 
 // ---- Serve ------------------------------------------------------------------
 
@@ -239,6 +241,9 @@ foreach (['/s/westafrica/reading-room/nowhere', '/s/afrique_ouest/salle-de-lectu
     $page($missing, 404, []);
 }
 
+// A private site keeps its rooms to itself, and does not say it exists. An editor's session, below, opens them.
+$page('/s/private/reading-room/togo', 404, ['!id="settings"']);
+
 // An Omeka that holds the collection: links to records and to the site's own pages. The id is what tells it.
 $first = json_decode((string) file_get_contents("{$module}/asset/rooms/togo/room.json"), true)['first'];
 $property = $api->search('properties', ['term' => 'dcterms:identifier'])->getContent()[0]->id();
@@ -263,6 +268,7 @@ $page('/admin/site/s/westafrica/page/room', 200, [
     'IWAC Reading Room', '[o:data][room]"', '<option value="togo" selected>A reading room in Togo</option>',
     'value="A room to walk through"', 'Printed above the room.', '<p>An introduction.</p>', '!alert(1)',
 ], [$session]);
+$page('/s/private/reading-room/togo', 200, ['id="settings"'], [$session]);
 $refused = null;
 try {
     $api->create('site_pages', [
@@ -275,12 +281,71 @@ $expect('a block without a room is refused, and says why: ' . $refused, str_cont
 $text = $services->get('Omeka\Connection')->fetchFirstColumn("SELECT text FROM fulltext_search WHERE resource = 'site_pages'");
 $expect("the site's own search finds the page by what the room holds", $text !== [] && array_filter($text, static fn (string $t): bool => !str_contains($t, '329')) === []);
 
-// The module leaves as it came.
-$modules = $signIn($boot())->get('Omeka\ModuleManager');
+// Beside IWAC-SEO, as on islam.zmo.de: no /s/ in any address, and records named by their identifier.
+/** One step of a module's life, in a process of its own. Returns the state that results. */
+$step = static function (string $action, string $id = 'IwacReadingRooms') use ($omekaPath, $expect, $log): string {
+    $process = proc_open(
+        [PHP_BINARY, '-d', 'log_errors=1', '-d', "error_log={$log}", '-d', 'display_errors=0', __DIR__ . '/step.php', $action, $id],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        $omekaPath,
+        ['OMEKA_PATH' => $omekaPath] + getenv()
+    );
+    [$state, $errors] = [trim((string) stream_get_contents($pipes[1])), trim((string) stream_get_contents($pipes[2]))];
+    $status = proc_close($process);
+    $expect("{$id}: {$action} failed. {$errors}", $status === 0);
+    return $state;
+};
+$beside = is_file("{$omekaPath}/modules/IwacSeo/Module.php");
+if ($beside) {
+    $expect('IWAC-SEO installs beside the module', $step('install', 'IwacSeo') === 'active');
+    $page('/westafrica/page/room', 200, [
+        'href="/westafrica/reading-room/togo"', 'href="/westafrica/reading-room/togo?list=1"', '!/s/westafrica/reading-room',
+    ]);
+    $told = $settings($page('/westafrica/reading-room/togo', 200, [
+        '<html lang="en">', '!/s/westafrica', '!/s/afrique_ouest',
+        'hreflang="fr" href="http://127.0.0.1:' . $port . '/afrique_ouest/salle-de-lecture/togo"',
+    ]));
+    $expect('beside IWAC-SEO, records are named by identifier: ' . ($told['records'] ?? ''), [$told['records'] ?? '', $told['recordKey'] ?? ''] === ['/westafrica/item/', 'identifier']);
+    $page("/westafrica/item/{$first['identifier']}", 200, []);
+    $told = $settings($page('/afrique_ouest/salle-de-lecture/togo', 200, ['<html lang="fr">']));
+    $expect('beside IWAC-SEO, the French site has its own addresses: ' . ($told['page'] ?? ''), ($told['page'] ?? '') === '/afrique_ouest/salle-de-lecture/togo');
+    [$status, , , $location] = $get('/s/westafrica/reading-room/togo?list=1');
+    $expect("the address with /s/ leads to the one without: HTTP {$status}, {$location}", $status === 301 && str_ends_with($location, '/westafrica/reading-room/togo?list=1'));
+    $page('/westafrica/reading-room/nowhere', 404, []);
+}
+
+// The module's life. Inactive, it takes its pages with it and leaves the site standing; it comes back as it was.
 if (!in_array('--serve', $argv, true)) {
-    $modules->uninstall($modules->getModule('IwacReadingRooms'));
-    $page('/s/westafrica/page/room', 200, ['!A room to walk through']);
-    $page('/s/westafrica/reading-room/togo', 404, []);
+    if ($beside) {
+        $step('uninstall', 'IwacSeo');
+    }
+    $gone = static function () use ($page): void {
+        $page('/s/westafrica/page/room', 200, ['!A room to walk through']);
+        $page('/s/westafrica/reading-room/togo', 404, []);
+    };
+    $back = static function () use ($page): void {
+        $page('/s/westafrica/page/room', 200, ['>A room to walk through</h2>']);
+        $page('/s/westafrica/reading-room/togo', 200, []);
+    };
+    $expect('the module can be deactivated', $step('deactivate') === 'not_active');
+    $gone();
+    $expect('the module can be activated again', $step('activate') === 'active');
+    $back();
+    // Newer files over an older version, as an update leaves them until an administrator confirms it.
+    $services->get('Omeka\Connection')->update('module', ['version' => '0.0.1'], ['id' => 'IwacReadingRooms']);
+    $expect('newer files ask for an upgrade', $step('show') === 'needs_upgrade');
+    $gone();
+    $expect('the module can be upgraded', $step('upgrade') === 'active');
+    $back();
+    $step('deactivate');
+    $expect('an inactive module can be uninstalled', $step('uninstall') === 'not_installed');
+    $gone();
+    $expect('the module can be installed again', $step('install') === 'active');
+    $back();
+    // It leaves as it came.
+    $expect('an active module can be uninstalled', $step('uninstall') === 'not_installed');
+    $gone();
 }
 
 // Anything PHP raised from a file of the module. Core's and Laminas' own deprecations are theirs to fix.
@@ -302,7 +367,7 @@ if ($failures) {
         fwrite(STDERR, "\nOmeka's log:\n  " . implode("\n  ", array_unique($logged[0])) . "\n");
     }
 } else {
-    echo "Omeka {$version}: {$checks} checks passed.\n";
+    echo "Omeka {$version}" . ($beside ? ', with IWAC-SEO' : ', without IWAC-SEO') . ": {$checks} checks passed.\n";
 }
 if (in_array('--serve', $argv, true)) {
     echo "Serving http://127.0.0.1:{$port}/s/westafrica/page/room and http://127.0.0.1:{$port}/s/afrique_ouest/page/room. Ctrl+C stops it.\n";

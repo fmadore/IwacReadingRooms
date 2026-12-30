@@ -69,7 +69,9 @@ composer install && composer test && composer lint && composer analyse
 PHPStan reads the real Omeka: set `OMEKA_PATH` to an unpacked release (`.github/scripts/fetch-omeka.sh` fetches the
 one CI uses into `.integration/`). `tests/omeka/render.php` installs the module in a disposable Omeka with an empty
 database, puts the block on a French and an English site and asks for their pages; its header says how. It is the
-only test in which Omeka itself decides whether a visitor may see a page.
+only test in which Omeka itself decides whether a visitor may see a page. It then tries the module beside IWAC-SEO
+(`.github/scripts/fetch-iwac-seo.sh`; move its version when IWAC-SEO is released), and deactivates, upgrades, uninstalls
+and reinstalls it, one process per step (`step.php`).
 
 ## The Omeka side
 
