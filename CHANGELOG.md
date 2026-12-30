@@ -2,6 +2,32 @@
 
 All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning](https://semver.org/); dates are ISO 8601.
 
+## Unreleased
+
+### Added
+
+- **A second, larger room for the other countries.** *The big room* holds the press of Côte d'Ivoire, Burkina Faso and Benin, and the Islamic periodicals of four countries: 6,686 press clippings and 1,417 issues. One half is in order: 1,138 bound volumes on three rows of steel shelving, state press and major private press first. The other half is not: 195 loose issues in pigeonholes, on tied bundles, in a box, on a counter and on a chair. The room says at its door that it exists in no city.
+- **Newspapers laid one at a time.** No pile in the big room is a block with a picture on its side. Each newspaper has its own fold, sheets, age and thickness; it rests on the one below, takes its shape, and sags where a shelf ends. Bundles tied with string rise to the ceiling, pigeonholes are packed with newspapers folded in four, someone was sorting on the counter, a sheet of kraft paper keeps the dust off a pile, and one box holds what nobody ever unrolled. No two piles are alike.
+- **Twenty-three Islamic periodicals, each on its own front.** The real cover of one issue leans on the stand of each title, in its own proportions; the others are in the pile below, under the cover of the most recent one, and in the list, year by year. An issue whose cover is not public keeps its real masthead, its number and its date; hatching holds the place of the headlines and photographs. The list says who kept them. At the end of the cabinet, facing the door, a display rack shows four more front pages, one per country.
+- **What has no paper stays on a screen.** 8,416 articles published online are counted on the screen of a desk, by title; 45 recordings from Nigeria are beside it on their discs, in a box to flick through. Each disc is the photograph the collection has of it, in its own coloured sleeve, and leads to its record.
+- **A clipping whose image is not public still has its place.** A paler tab marks it in its volume, and the volume opens at its date on what the record says: title, date, page, signature, summary.
+- **A door between the rooms.** The glass door at the back of the big room leads to the other rooms, and straight to a day in 2011 when *Togo-Presse* told of the trolley's feast in four languages. In the evening, someone is still there: the door glows.
+- **The same week, elsewhere.** A dated clipping or issue names what the other newspapers of the room printed within the same week.
+- **A kit of parts for the next rooms.** Sixty objects (bound volumes, newspapers in every state, boxes, disc sleeves, shelving, pigeonholes, chairs, a trolley, a binding press…), each with its size and its variants, and twenty *gestures*: the leaning ledger, the overflowing pigeonhole, the pile someone counted by tens, the card sleeve that keeps the place of a volume taken out. All are listed in `tools/workshop/kit/README.md`. A room places them; it never copies them.
+
+### Changed
+
+- **A clipping that runs over several pages says so on its button:** *See the rest, page 3*, then *Back to page 1*. It used to read *Continued on page 3*, which looked like a caption.
+- The engine takes rooms of any size: thousands of clippings, hundreds of loose issues, several rows of shelving, windows on one side, up to forty lamps. The room in Togo works as before.
+- **No page imitates words any more, not even from afar.** Around a clipping, the rest of the page is drawn in even slanted hatching: its columns, rules and frames, but nothing that could pass for a line of print. The newsprint in the piles and pigeonholes follows the same rule, in both rooms.
+- **Blue slips are easier to see in the evening**, in both rooms.
+- **An issue taken from its pile lies among real newspapers.** The ones before and after it, on each side, now have their folds, their sheets and the edge of their own cover; they were drawn as plain blocks. In both rooms.
+
+### Fixed
+
+- An issue taken from its pile showed its own cover, but the ones just before and after it stayed hatched. They now show theirs too.
+- In French, a title that had no space before its question or exclamation mark now gets one, so that the mark never starts a line. Titles in other languages are left as they are.
+
 ## 0.1.0 — 2026-12-30
 
 The first version: one room, its page and its block. Omeka S 4.2 or later, PHP 8.4 or later.

@@ -9,7 +9,7 @@ msgstr ""
 "Language:\n"
 
 #: view/common/block-layout/iwac-reading-room.phtml
-msgid "A blue slip or tab marks what is in the collection: %1$d press clippings and %2$d complete issues."
+msgid "A blue slip or tab marks what is in the collection: %1$s press clippings and %2$s complete issues."
 msgstr ""
 
 #: view/common/block-layout/iwac-reading-room.phtml

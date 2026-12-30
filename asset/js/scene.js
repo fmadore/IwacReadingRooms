@@ -4,13 +4,14 @@
 import * as T from '../lib/three-0.187.0.min.js';
 import { LIEU } from './lieu.js';
 import { recevoirJson } from './adresses.js';
-import { voisine, COUPURES, vignette, logoDe, morceau, dePres, ouvertures, coteDe } from './modele.js';
+import { voisine, COUPURES, vignette, logoDe, emblemeDe, logoEn, attendues, morceau, dePres, ouvertures, coteDe, sansImage } from './modele.js';
 import { vraie, nommer } from './vrais.js';
 import { Tirage } from './matieres.js';
 import { Salle } from './salle.js';
 import { POLICES } from './etiquettes.js';
 import { creerTable, COTE } from './table.js';
 import { creerDeposes, COUCHES } from './deposes.js';
+import { auPupitre, versAllee, zoneDe } from './plan.js';
 import { parcours } from './marche.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), fois = (a, k) => a.map((x) => x * k);
@@ -25,10 +26,11 @@ const AMBIANCES = {
   nuit: {
     amb: [2.6, 2.6, 2.75], expo: 12.5, courbe: [1.1, 1.08, 0.35, 0], soleil: [0, 0, 0], ciel: [0.0062, 0.0049, 0.0037],
     lire: { expo: 1.1, courbe: [1.7, 0.9, 0.5, 0], blanc: [0.9, 1, 1.25] }, pic: [0.16, 0.2], // la lampe dore le papier et pâlit l'encre : de près, l'œil s'y fait
-    tube: [4.1, 5, 5.2], eteint: [0.011, 0.0115, 0.011], ampoule: [16, 10.5, 5.4], halo: 0.1, seuil: 1.2, voile: 0.5, blanc: [1, 1, 1], jeu: [1, 1, 1, 0.7], bleu: 0.02, bleuTable: 0.012,
+    tube: [4.1, 5, 5.2], eteint: [0.011, 0.0115, 0.011], ampoule: [16, 10.5, 5.4], halo: 0.1, seuil: 1.2, voile: 0.5, blanc: [1, 1, 1], jeu: [1, 1, 1, 0.7], bleu: 0.045, bleuTable: 0.02,
   },
 };
-const ambianceDe = (nom) => ({ ...AMBIANCES[nom], ...LIEU.ambiances[nom] });
+const SANS_COUR = { nuit: { ciel: [0.0012, 0.0018, 0.0036] } }; // la lueur chaude d'une rue vient de la cour que la salle a peinte ; sans elle, la nuit est bleue
+const ambianceDe = (nom) => ({ oeil: {}, allume: [1, 1, 1, 1], ...AMBIANCES[nom], ...(LIEU.cour ? {} : SANS_COUR[nom]), ...LIEU.ambiances?.[nom] });
 const PRISES = 16;
 const DEBOUT = 150, CHAMP = 58, PORTEE = 200; // hauteur des yeux, champ de vision en marchant, et jusqu'où va la main (centimètres, degrés)
 const AXES = { avant: [1, 0], arriere: [-1, 0], droite: [0, 1], gauche: [0, -1] }; // [devant, de côté]
@@ -68,7 +70,7 @@ function grainer() {
 
 export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = false, place = [1, 1, 1], marges: departMarges = {}, progres = () => {}, surSurvol = () => {}, surChoix = () => {}, surLieu = () => {}, surRegard = () => {}, surPartage = () => {}, surSon = () => {}, mots = null, molette = true } = {}) {
   if (mots) nommer(mots);
-  const POSTE = LIEU.poste, JOURNAL = LIEU.format, POIDS = LIEU.poids;
+  const POSTE = LIEU.poste, JOURNAL = LIEU.format, POIDS = LIEU.poids?.[ambiance] || 12e6;
   const moteur = new T.WebGLRenderer({ canvas: canevas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   moteur.outputColorSpace = T.LinearSRGBColorSpace; // le tirage s'occupe du passage à l'écran
   moteur.toneMapping = T.NoToneMapping;
@@ -77,54 +79,74 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   const tirage = new Tirage(moteur), v = (x) => ({ value: x });
   const commun = {
     uBits: v(new T.Vector2()), uMiroir: v(V(1, 1, 1)), uOeil: v(V(0, 0, 0)), uSoleil: v(V(0, 0, 0)), uVers: v(V(0, 1, 0)), uOmbre: v(null), uOmbreM: v(new T.Matrix4()), uOmbreK: v(1), uPorte: v(new T.Vector4()), uGraine: v(0),
-    uCube: v(null), uCubeN: v(6), uEnv: v(1), uAmb: v(V(1, 1, 1)), uPic: v(new T.Vector2(1, 1)), uEnvLieu: v(V(...LIEU.reflets)), uPieceA: v(V(0, 0, 0)), uPieceB: v(V(0, 0, 0)), uBrut: v(0), uGrain: v(null), uJeu: v(new T.Vector4(1, 1, 1, 1)),
-    uSondes: v(null), uSx: v(V(0, 0, 0)), uSz: v(V(0, 0, 0)),
+    uCube: v(null), uCubeN: v(6), uEnv: v(1), uAmb: v(V(1, 1, 1)), uPic: v(new T.Vector2(1, 1)), uEnvLieu: v(V(...(LIEU.reflets || [0, 150, 0]))), uPieceA: v(V(0, 0, 0)), uPieceB: v(V(0, 0, 0)), uBrut: v(0), uGrain: v(null), uJeu: v(new T.Vector4(1, 1, 1, 1)),
+    uSondes: v(null), uSx: v(V(0, 0, 0)), uSy: v(new T.Vector4(79, 92, 110, 134)), uSz: v(V(0, 0, 0)),
   };
   const salle = new Salle(moteur, commun, tirage);
 
   // ---------------------------------------------------------------- fichiers : demandés tout de suite, la salle se construit en attendant
   let octets = 0, suivi = true;
-  const compter = (x) => { octets += x; if (suivi) progres(Math.min(octets, POIDS[ambiance]), POIDS[ambiance]); };
+  const compter = (x) => { octets += x; if (suivi) progres(Math.min(octets, POIDS), POIDS); };
   const lettres = Promise.allSettled(POLICES.map((p) => document.fonts.load(p, 'Aé0ɖɛŋɔƒʋɣɩ')));
-  const enTete = Object.entries(LIEU.logos).filter(([, l]) => l.page); // les logos qui s'impriment dans la salle
-  const [ARR] = await Promise.all([recevoirJson('data/stops.json'), salle.charger(ambiance, compter, souffler, [...enTete.map(([, l]) => l.f), COUPURES]), lettres]);
+  const [ARR] = await Promise.all([recevoirJson('data/stops.json'), salle.charger(ambiance, compter, souffler, (J) => attendues(J, modele)), lettres]);
   suivi = false; reprise = performance.now();
   const { J } = salle;
   commun.uGrain.value = grainer();
   commun.uBits.value.set(J.bits[0], J.bits[1] - J.bits[0]);
   commun.uPieceA.value.set(J.piece[0], 0, J.piece[2]); commun.uPieceB.value.set(J.piece[1], J.piece[4], J.piece[3]);
   const { x: SX, z: SZ } = J.sondes, pas = (a) => (a.at(-1) - a[0]) / (a.length - 1);
-  commun.uSx.value.set(SX[0], pas(SX), SX.length); commun.uSz.value.set(SZ[0], pas(SZ), SZ.length);
-  salle.glace = Math.min(LIEU.planche.colonnes * LIEU.planche.rangs, ...modele.periodiques.filter((P) => P.glace).flatMap((P) => P.numeros.map((x) => x.u))); // à partir de cette une, le papier est glacé
+  commun.uSx.value.set(SX[0], pas(SX), SX.length); commun.uSy.value.fromArray(J.sondes.y); commun.uSz.value.set(SZ[0], pas(SZ), SZ.length);
+  // les couvertures que l'on voit dans la salle : à partir de laquelle le papier est glacé ; ou lesquelles, quand les magazines sont mêlés aux journaux. Le film d'une pochette brille aussi
+  const DISQUES = new Map(modele.coins.flatMap((K) => K.donnees.filter((d) => d.quoi === 'disque')).map((d) => [d.f, d]));
+  const cases = LIEU.planche ? LIEU.planche.colonnes * LIEU.planche.rangs : 0, unes = modele.periodiques.flatMap((P) => P.numeros).filter((n) => n.u >= 0);
+  const brillent = new Set([...unes.filter((n) => n.titre.glace), ...DISQUES.values()].map((x) => x.u).filter((u) => u >= 0));
+  salle.glace = Math.min(cases, ...brillent);
+  if (unes.some((n) => n.u > salle.glace && !n.titre.glace)) salle.glaces = Array.from({ length: cases }, (_, u) => Number(brillent.has(u)));
   await souffler();
-  salle.dresser((n) => { const c = modele.cles.get(n.k)?.objet; return c ? { c, image: vraie(COUPURES), ou: vignette(c) } : { logo: vraie(logoDe(n.titre, Number(n.date.slice(0, 4)))) }; }, (nom) => { const l = enTete.find(([n]) => n.toUpperCase() === nom); return l ? vraie(l[1].f) : null; });
+  salle.dresser((n) => {
+    if (n.tete) return { tete: true, logo: vraie(emblemeDe(n.titre)?.f) }; // plusieurs numéros d'un titre, sans image publique : le haut d'une page, et des hachures
+    const c = modele.cles.get(n.k)?.objet; if (!c) return { logo: vraie(logoDe(n.titre, Number(n.date.slice(0, 4)))) };
+    const ou = vignette(c); return { c, image: ou && vraie(COUPURES), ou };
+  }, (nom) => vraie(emblemeDe(nom)?.f || logoEn(nom)));
   await souffler();
   const monde = new T.Scene(), sol = salle.matieres.sol.uniforms;
   monde.add(salle.groupe);
 
   // ---------------------------------------------------------------- ce que l'on peut prendre : chaque objet dessiné mène à une notice
+  const VIDES = new Map((J.notes || []).filter((n) => n.quoi === 'vide').map((n) => [`volume-${n.titre}-${n.an}${n.trim ? `-t${n.trim}` : ''}`, n]));
+  /** De combien une chose glisse vers celui qui la regarde, et se lève. */
+  const vers = (arret, l, y) => { const a = ARR[arret], d = [a.oeil[0] - a.vise[0], a.oeil[2] - a.vise[2]], k = l / Math.hypot(...d); return [d[0] * k, y, d[1] * k]; };
   const objets = J.objets.map((o, i) => {
-    const m = modele.cles.get(o.k).objet, x = { i, o, objet: m, k: 0, vise: 0, v: 0, viseV: 0, present: true, vu: false };
+    const m = modele.cles.get(o.k)?.objet || null, x = { i, o, objet: m, k: 0, vise: 0, v: 0, viseV: 0, present: true, vu: false };
+    if (!m) { // un volume dont la collection n'a rien : il est à sa place, et se laisse là. Un disque mène à sa notice : debout dans son carton il se lève, couché il glisse vers soi
+      const d = DISQUES.get(o.k); x.note = d || VIDES.get(o.k); x.geste = [0, 0, 0];
+      if (d) { d.dessin = i; x.geste = o.dans ? [0, 1.4, 0] : vers(d.coin.id, 1.1, 0.5); }
+      return x;
+    }
     if (o.g === 'journal') { x.exemplaire = m.exemplaire; m.exemplaire.dessin = i; } else m.dessin = i;
+    if (o.coin) m.coin = o.coin; // exposé loin de son pupitre
+    if (o.g === 'volume') Object.assign(m, { H: o.H || m.H, D: o.D || m.D });
     // le geste de la main : un volume se tire vers soi, une chemise se soulève, un journal glisse hors de sa pile
-    if (o.g === 'volume') x.geste = [0, 0, 2.2];
+    if (o.g === 'volume') { const [a, b] = versAllee(o.ry); x.geste = [2.2 * a, 0, 2.2 * b]; }
+    else if (o.coin) x.geste = [Math.sin(o.ry) * 2, 0.5, Math.cos(o.ry) * 2]; // exposé presque debout, il avance vers soi
     else if (o.g === 'numero') x.geste = m.titre.rebord ? [Math.sin(o.ry) * 1.5, 2.2, Math.cos(o.ry) * 1.5] : [0, 2.8, 0]; // sur un présentoir, il passe par-dessus le rebord
     else if (m.exemplaire.tas.souleve) x.geste = [0, 2.6, 0];
-    else { const a = ARR[o.tas], d = [a.oeil[0] - a.vise[0], a.oeil[2] - a.vise[2]], l = Math.hypot(...d); x.geste = [(d[0] / l) * 3.2, 0.7, (d[1] / l) * 3.2]; }
+    else x.geste = vers(o.tas, 3.2, 0.7);
     return x;
   });
   /** L'objet dessiné d'un arrêt ou d'une désignation, s'il y en a un. */
   const pieceDe = (e) => {
     const o = e?.objet;
-    if (e?.type === 'coupure' || e?.type === 'tourner') return objets[(o.volume || o.exemplaire).dessin];
-    return e?.type === 'volume' || e?.type === 'numero' ? objets[o.dessin] : null;
+    if (e?.type === 'coupure' || e?.type === 'tourner') return objets[(o.volume || o.exemplaire)?.dessin] || null;
+    return ['volume', 'numero', 'papier'].includes(e?.type) ? objets[o.dessin] || null : null;
   };
-  /** Tous les objets d'un ensemble : un titre, un tas, un périodique. */
+  /** Un périodique n'a parfois qu'un numéro dessiné, sa couverture au pupitre : tous les autres en partent. */
+  const pupitre = (e) => (e?.type === 'numero' ? objets[auPupitre(e.objet.titre.numeros, J.objets)?.dessin] || null : null);
+  /** Tous les objets d'un ensemble : un titre, un tas, un périodique, ce qu'un coin expose. */
   const piecesDe = (c) => {
-    if (c.type === 'titre') return [...c.objet.volumes, ...c.objet.exemplaires].map((x) => objets[x.dessin]);
-    if (c.type === 'tas') return c.objet.exemplaires.map((x) => objets[x.dessin]);
-    if (c.type === 'periodique') return c.objet.numeros.map((x) => objets[x.dessin]);
-    return [pieceDe(c)].filter(Boolean);
+    if (c.type === 'coin') return objets.filter((x) => x.o.coin === c.objet.id);
+    const l = c.type === 'titre' ? [...c.objet.volumes, ...c.objet.exemplaires] : c.type === 'tas' ? c.objet.exemplaires : c.type === 'periodique' ? c.objet.numeros : null;
+    return (l ? l.map((x) => objets[x.dessin]) : [pieceDe(c) || pupitre(c)]).filter(Boolean);
   };
 
   // ---------------------------------------------------------------- la place du dessin
@@ -143,11 +165,12 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   tailler();
 
   // ---------------------------------------------------------------- la table de lecture
-  const table = creerTable(commun, salle, { demander: () => demander() }), deposes = creerDeposes(table, { demander: () => demander() });
+  const table = creerTable(commun, salle, { demander: () => demander(), deplace: () => redresserVue() }), deposes = creerDeposes(table, { demander: () => demander(), refaire: () => installer(etat, { direct: true }) });
   monde.add(table.groupe);
 
   // ---------------------------------------------------------------- caméra
-  const camera = new T.PerspectiveCamera(50, 1, 3, 1500), seconde = new T.PerspectiveCamera(50, 1, 3, 1500); // la seconde n'ouvre l'œil que si l'on garde un document sous les yeux
+  const [X0, X1, Z0, Z1, HAUTEUR] = J.piece, portee = Math.max(1500, 1.2 * Math.hypot(X1 - X0, Z1 - Z0, HAUTEUR)); // d'un coin de la salle, on voit l'autre
+  const camera = new T.PerspectiveCamera(50, 1, 3, portee), seconde = new T.PerspectiveCamera(50, 1, 3, portee); // la seconde n'ouvre l'œil que si l'on garde un document sous les yeux
   const oeil = { pos: V(0, 142, 285), cible: V(0, 118, -200), fov: 38, expo: 1, lit: 0 }, // lit : de 0, on regarde la salle, à 1, on lit de près
     regard = { lacet: 0, tangage: 0 };
   // ce que la fiche recouvre : la scène se cadre dans ce qui reste. tg, th : la largeur, ou la hauteur, laissée au document que l'on garde sous les yeux
@@ -189,8 +212,11 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   const enMain = (e) => e.type === 'volume' || e.type === 'coupure' || e.type === 'numero';
   /** Assis à la table : avec un document en main, ou devant ceux que l'on a mis de côté. */
   const surTable = (e) => enMain(e) || e.type === 'table';
+  /** Les places d'où l'on voit les volumes d'un titre : une grande série a plusieurs travées. */
+  const travees = (t) => (t.travees ||= new Set(t.volumes.map((v) => J.objets[v.dessin]?.a).filter((a) => ARR[a])));
   /** L'arrêt d'où l'on regarde. Un titre éparpillé se cherche depuis l'entrée. */
-  const arretDe = (e) => (e.type === 'titre' ? (e.objet.range === 'vrac' ? 'salle' : `titre-${e.objet.id}`) : e.type === 'tas' ? e.objet.id : e.type === 'periodique' ? e.objet.arret : e.type === 'coin' ? e.objet.id : surTable(e) ? 'table' : 'salle');
+  const arretDe = (e) => arretConnu(ARR[e.arret] ? e.arret : e.type === 'titre' ? (e.objet.range === 'vrac' ? 'salle' : `titre-${e.objet.id}`) : e.type === 'tas' ? e.objet.id : e.type === 'periodique' ? e.objet.arret : e.type === 'coin' ? e.objet.arret || e.objet.id : surTable(e) ? 'table' : 'salle');
+  const arretConnu = (k) => (ARR[k] ? k : 'salle');
 
   // une une, ou la page d'un numéro en vrac, se regarde entière, puis de près ; de près, on la fait glisser comme une feuille sous la main
   const PRES = 2.1, LISIBLE = 0.046; // de près : combien de fois plus près ; et, au plus, combien de centimètres par pixel, au-delà de quoi un journal ne se lit plus (un téléphone tenu couché)
@@ -204,14 +230,14 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   /** Où l'on en est de cette page, si on la lit déjà ; sinon, où on l'avait laissée. */
   const lue = (quoi) => { if (loupe?.quoi === quoi) return loupe; retenir(loupe); return reprendre(quoi); };
   function vuePage(e, q) {
-    const etroit = q[0] < q[1] * 1.05 && !e.pres, numero = e.type === 'numero', v = e.objet.volume, { l, h } = numero ? e.objet.titre : v ? { l: 2 * v.D, h: v.H } : { l: JOURNAL.l * (e.suite ? 2 : 1), h: JOURNAL.h };
+    const etroit = q[0] < q[1] * 1.05 && !e.pres, numero = e.type === 'numero', v = e.objet.volume, { l, h } = numero ? { l: e.objet.titre.l, h: e.objet.h } : v ? { l: 2 * v.D, h: v.H } : { l: JOURNAL.l * (e.suite ? 2 : 1), h: JOURNAL.h };
     // un volume ouvert se regarde d'un peu plus loin : on y voit aussi ses signets. Sur un téléphone, une seule de ses pages, celle de la coupure
     const cote = etroit && !numero ? coteDe(ouvertures(e.objet)[e.suite || 0].n) : '';
     if (v && !e.pres) { retenir(loupe); loupe = null; return reculer(aLaTable(table.pointsOuvert(v, cote)), V(0, -0.88, -0.47), 34, [0.05, 0.05, 0.06, 0.06], q); }
     // de près, deux pages ne se voient pas de plus loin qu'une seule
     const r = reculer(aLaTable(numero ? table.pointsNumero(e.objet) : v ? table.pointsPage(v) : table.pointsJournal(e.suite && !e.pres, cote)), V(0, -0.93, -0.37), 34, [0.03, 0.03, 0.04, 0.05], q);
     if (!e.pres) { retenir(loupe); loupe = null; return r; }
-    const quoi = `${e.objet.f}/${e.suite || 0}`, [vue, l_] = approcher(lue(quoi), r, q, quoi, numero ? { x: 0, z: -h / 2 } : pose.lieu(e.suite), [-l / 2, l / 2, -h / 2, h / 2]);
+    const quoi = `${e.objet.f}/${e.suite || 0}`, [vue, l_] = approcher(lue(quoi), r, q, quoi, numero ? { x: 0, z: -h / 2, l } : pose.lieu(e.suite), [-l / 2, l / 2, -h / 2, h / 2], q, !numero && sansImage(e.objet) ? Infinity : 1);
     loupe = l_; return vue;
   }
   /** Ce que l'on a mis de côté : tout, ou un document de près, à la même échelle que si on l'avait en main. */
@@ -221,10 +247,10 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     loupe = l; return vue;
   }
   /** Un document de la table, de près, dans une image de la forme q. lu : où l'on en était. Son échelle est celle de l'image entière : partagée en deux, elle montre moins de la page, elle ne la montre pas plus petite.
-   *  À côté d'un autre, une une se voit pourtant sur toute sa largeur, et l'on recule d'un quart au plus pour qu'une coupure y tienne sans avoir à glisser à chaque ligne. */
+   *  À côté d'un autre, une une se voit pourtant sur toute sa largeur, et l'on recule d'un quart au plus pour qu'une coupure y tienne sans avoir à glisser à chaque ligne. Une fiche de carton se lit toujours d'un bord à l'autre. */
   function vueDeposee(cle, lu, q, bornes = null) {
     const s = deposes.seul(cle), tout = [Math.max(80, large - but.g - but.d), Math.max(80, haut - but.b)];
-    const recul = !temoin ? 1 : s.numero ? Infinity : q[0] < tout[0] ? 1.25 : 1;
+    const recul = s.fiche ? Infinity : !temoin ? 1 : s.numero ? Infinity : q[0] < tout[0] ? 1.25 : 1;
     return approcher(lu, reculer(aLaTable(s.points), V(0, -0.93, -0.37), 34, [0.03, 0.03, 0.04, 0.05], tout), q, `table/${cle}`, s.lieu, bornes || s.bornes, tout, recul);
   }
   /** La vue r, PRES fois plus près. lu : où l'on en était de cette page, s'il y a lieu ; quoi : ce que l'on regarde ; de : où l'on commence { x, z, y, l } ; bornes : jusqu'où l'on peut glisser [gauche, droite, fond, avant].
@@ -273,7 +299,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
       const bas = 0.06; // une marge se compte en part de la demi-hauteur
       let r;
       if (e.type === 'table') r = vueTable(e, q);
-      else if (dePres(e)) r = vuePage(e, q);
+      else if (e.type !== 'volume') r = vuePage(e, q); // un numéro sans couverture se voit entier, comme les autres : c'est son sommaire qu'on lit, dans la fiche
       else r = reculer(aLaTable(table.pointsFerme(e.objet)), V(0, -0.80, -0.60), 34, [0.14, 0.14, 0.12, bas], q);
       const quoi = e.type === 'table' ? laTable.documents.find((d) => d.cle === e.vise)?.type : e.type;
       return { ...r, expo, lit: e.pres ? lireComme(quoi === 'numero') : 0 };
@@ -422,13 +448,15 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     const enPlace = (c, donnees) => zones.push({ c: V(c.centre[0] + POSTE.x, c.centre[1] + POSTE.y, c.centre[2] + POSTE.z), h: V(...c.demi), ...donnees });
     if (surTable(etat)) for (const b of deposes.boites()) enPlace(b, b.document ? { type: 'depose', objet: b.document.objet, document: b.document } : { type: 'table', objet: laTable });
     if (!pose || etat.type === 'table') return;
-    if (pose.type === 'numero') { for (const p of pose.pieces) if (Math.abs(p.n.rang - pose.objet.rang) < 2) enPlace({ centre: [p.arr.x, p.arr.y / 2 + 0.4, p.arr.z - 1.5], demi: [p.n.titre.l / 2 + 0.3, p.arr.y / 2 + 0.6, p.n.titre.h / 2 + 1.8] }, { type: p.n === pose.objet ? 'une' : 'numero', objet: p.n }); return; }
+    if (pose.type === 'numero') { for (const p of pose.pieces) if (Math.abs(p.n.rang - pose.objet.rang) < 2) enPlace({ centre: [p.arr.x, p.arr.y / 2 + 0.4, p.arr.z - 1.5], demi: [p.n.titre.l / 2 + 0.3, p.arr.y / 2 + 0.6, p.n.h / 2 + 1.8] }, { type: p.n === pose.objet ? 'une' : 'numero', objet: p.n }); return; }
     if (pose.corps) enPlace(pose.corps, { type: 'ouvrir', objet: pose.objet });
     if (pose.page) enPlace(pose.page(pose.suite), { type: 'une', objet: pose.objet });
     // sur les pages d'un volume : la coupure que l'on regarde, et les autres de la même page
     for (const q of pose.morceaux || []) enPlace(q, q.c === pose.objet ? { type: 'une', objet: q.c } : { type: 'coupure', objet: q.c });
     if (pose.pages) for (const [k, sens] of [['g', -1], ['d', 1]]) { const o = voisine(pose.objet, sens); if (o) enPlace(pose.pages[k], { type: 'tourner', objet: o, sens }); }
   }
+  /** Une image est arrivée d'une autre forme que prévu : ce que l'on touche a changé de place, et ce que l'on lit de près aussi. */
+  function redresserVue() { zonesDeTable(); if (pose && etat.pres && !loupe?.touche && !mouvements.has('camera')) Object.assign(oeil, vueDe(etat)); demander(); }
   /** Pose un document sur la table et renvoie le mouvement qui l'y amène. depuis : sa place, s'il y était déjà avec les autres. */
   function poser(e, depuis = null) {
     terminer('pose');
@@ -446,8 +474,11 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     if (avant?.cle === cle && (avant.suite || 0) === (e.suite || 0)) return null;
     if (avant?.cle === cle && avant.ouvrir) {
       // la même coupure : on ouvre le journal à la page où elle continue, ou on le replie
+      const de = avant.suite;
       avant.suite = e.suite; zonesDeTable();
-      return { ms: 900, courbe: doux, pas: (t) => avant.ouvrir(e.suite ? t : 1 - t), son: 'page' };
+      if (!de || !e.suite) { avant.passer(e.suite); return { ms: 900, courbe: doux, pas: (t) => avant.ouvrir(e.suite ? t : 1 - t), son: 'page' }; }
+      let passe = false; // d'une double page à la suivante, on le referme un instant
+      return { ms: 1100, courbe: doux, pas(t) { if (t >= 0.5 && !passe) { passe = true; avant.passer(e.suite); } avant.ouvrir(Math.abs(1 - 2 * t)); }, son: 'page' };
     }
     zones = [];
     const chute = { ms: 420, courbe: sortie, pas(t) {
@@ -512,7 +543,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   /** Étale ce que l'on a mis de côté, ou en fait une pile à droite de ce que l'on a en main. avant : ce que l'on tenait. direct : sans mouvement. */
   function installer(e, { avant = null, depuis = null, direct = false } = {}) {
     const deja = enTable(e), rendu = avant && enTable(avant), meme = (a, d) => a?.type === 'numero' && d.type === 'numero' && a.objet.titre === d.objet.titre;
-    const bord = !enMain(e) ? null : e.type === 'numero' ? e.objet.titre.l * 1.5 + 3.9 : (e.objet.exemplaire && ouvertures(e.objet).length < 2 ? JOURNAL.l / 2 + 1 : 31) + (e.objet.exemplaire && garde(e) ? COTE.journal.x : 0);
+    const bord = !enMain(e) ? null : e.type === 'numero' ? e.objet.titre.l * 1.5 + 3.9 : (!e.objet.exemplaire ? (e.objet.volume || e.objet).D : ouvertures(e.objet).length < 2 ? JOURNAL.l / 2 + 1 : 31) + (e.objet.exemplaire && garde(e) ? COTE.journal.x : 0);
     if (!forme || !temoin || temoin.aPart) forme = libre(but); // tant que l'on ne revoit pas la table, la partager n'y déplace rien
     const lues = [...new Set([loupe, temoin?.loupe])].filter(Boolean).map((l) => [l, coin(l.quoi)]);
     const m = deposes.disposer(laTable.documents, {
@@ -537,16 +568,17 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   /** Une fois la coupure arrivée, ses deux voisines se demandent d'avance : passer de l'une à l'autre n'attend plus. */
   function devancer(c) {
     if (navigator.connection?.saveData) return;
-    const vue = (x) => morceau(x, x.m[0][0]);
+    const vue = (x) => (x.m.length ? morceau(x, x.m[0][0]) : null); // une fiche de carton n'attend rien
     let fait = false;
     const suivre = () => { if (fait || etat.objet !== c) return; fait = true; for (const sens of [1, -1]) { const x = voisine(c, sens); if (x) vraie(vue(x)); } };
-    if (vraie(vue(c), suivre)) suivre();
+    if (!vue(c) || vraie(vue(c), suivre)) suivre();
   }
 
   // ---------------------------------------------------------------- aller d'un arrêt à l'autre
   let sorti = null; // ce qui manque à sa place
   let retour = null; // d'où l'on a pris le document que l'on consulte : on y revient en le reposant
-  const placeDe = (e) => (e.type === 'numero' ? e.objet.titre.arret : e.objet.exemplaire ? e.objet.exemplaire.tas.id : `titre-${(e.objet.volume || e.objet).titre.id}`);
+  const placeDe = (e) => { if (e.type === 'numero') return arretDe(modele.cles.get(e.objet.coin) || { type: 'periodique', objet: e.objet.titre }); if (e.objet.exemplaire) return arretConnu(e.objet.exemplaire.tas.id); const v = e.objet.volume || e.objet, a = J.objets[v.dessin]?.a; return arretConnu(ARR[a] ? a : `titre-${v.titre.id}`); };
+  let designee = null; // la travée que l'on vient de montrer : la page ne connaît que le titre
   /** Mène l'œil jusqu'à une vue, par un chemin qui contourne les meubles. aussi(t) : ce qui bouge du même mouvement ; ms : sa durée, si le trajet ne la dit pas. */
   function mener(w, fin = null, { aussi = null, ms = 0 } = {}) {
     const de = { ...regarder(), fov: oeil.fov, expo: oeil.expo, lit: oeil.lit, m: { ...marges } }, vers = w.cible.clone().sub(w.pos), loin = vers.length();
@@ -577,13 +609,19 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   /** On n'est plus à la table : ce que l'on tenait n'y est plus, ce que l'on a mis de côté s'y étale. */
   function liberer(tenu = null) { installer(etat, { avant: tenu }); if (pose) debarrasser(); }
   function aller(e, { saut = false, marges: m } = {}) {
-    const avant = etat, x = pieceDe(e), vue = regarder(), va = partager(e, saut);
+    const avant = etat;
+    if (e.type === 'titre' && !e.arret) { // devant la travée désignée, ou celle d'où vient le volume que l'on repose
+      const a = designee?.objet === e.objet ? designee.arret : enMain(avant) && travees(e.objet).has(placeDe(avant)) ? placeDe(avant) : null;
+      if (a) e = { ...e, arret: a };
+    }
+    designee = null;
+    const x = pieceDe(e), vue = regarder(), va = partager(e, saut);
     survol(null);
     arreter();
     if (m) Object.assign(but, vide, m);
     // un document pris à portée de main se repose de l'endroit où l'on était ; pris dans la liste, on revient devant son meuble. De la table, on revient toujours d'où l'on venait
     if (surTable(e) && !surTable(avant)) {
-      const p = x?.o.p || x?.o.pose, q = x && ARR[placeDe(e)].vise, pres = p && Math.hypot((p.length === 3 && x.o.g !== 'journal' ? p[2] : p[1]) - vue.pos.z, p[0] - vue.pos.x, (q[1] - vue.pos.y) * 0.5) < PORTEE + 60;
+      const d = x || pupitre(e), p = d?.o.p || d?.o.pose, q = d && ARR[placeDe(e)].vise, pres = p && Math.hypot((p.length === 3 && d.o.g !== 'journal' ? p[2] : p[1]) - vue.pos.z, p[0] - vue.pos.x, (q[1] - vue.pos.y) * 0.5) < PORTEE + 60;
       retour = pres || e.type === 'table' ? { ...vue, lieu: e.type === 'table' ? arretDe(avant) : placeDe(e), fov: oeil.fov, expo: oeil.expo, libre: tour === 'libre' } : null;
     }
     etat = e;
@@ -600,7 +638,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
       sorti = x; x.vu = true;
       const partir = () => { if (sorti === x) { x.present = false; ranger(x); } };
       if (surTable(avant)) { mouvements.delete(x); partir(); } else { surSon(x.o.g === 'volume' ? 'tirer' : x.o.g === 'numero' && x.objet.titre.chemise ? 'chemise' : 'fouiller', 1); tirer(x, x.o.g === 'volume' ? 11 : 6, 0.6, 360, partir); }
-    }
+    } else if (!x && pupitre(e) && !surTable(avant)) surSon('fouiller', 1); // pris sous sa couverture
     // sur la table : ce que l'on prend en main passe devant, le reste se range à côté ; en s'en allant, on ne touche à rien avant d'être loin
     const la = enMain(e) && enTable(e), deLa = la ? deposes.place(la.cle) : null, tenu = surTable(avant) && enMain(avant) ? avant : null;
     if (surTable(e) || !surTable(avant)) installer(e, { avant: tenu, direct: fige });
@@ -608,7 +646,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     const ici = !surTable(e) && surTable(avant) && retour?.lieu === arretDe(e) ? retour : null;
     if (!surTable(e)) retour = null;
     va(ici ? { pos: ici.pos, cible: ici.pos.clone().addScaledVector(ici.dir, ici.r), fov: ici.fov, expo: ici.expo, lit: 0 } : vueDe(e), () => { if (!surTable(etat)) { liberer(tenu); demander(); } if (ici && !surTable(etat)) partir(); detailler(); }); // une fois loin de la table, on la débarrasse
-    lieu = surTable(e) ? null : arretDe(e);
+    lieu = surTable(e) ? null : lieuDe(e);
     if (e.type === 'coupure') devancer(e.objet);
     fige = reduit;
     demander();
@@ -667,21 +705,30 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     return true;
   }
   const PAR_ARRET = new Map(modele.periodiques.map((P) => [P.arret, P]));
-  const LIEUX = Object.entries(ARR).filter(([k]) => k !== 'salle' && k !== 'table').map(([k, a]) => ({ k, x: a.vise[0], z: a.vise[2], r: k.startsWith('titre-') ? 235 : 150, e: PAR_ARRET.has(k) ? { type: 'periodique', objet: PAR_ARRET.get(k) } : modele.cles.get(k) }));
+  // les meubles que la salle délimite elle-même : ce que l'on y trouve, et d'où on le regarde. Un chariot, une échelle ne mènent nulle part
+  const ZONES = (J.zones || LIEU.zones || []).map((q) => ({ ...q, e: modele.cles.get(q.cle) || null }));
+  const lieuDe = (e) => (ZONES.length && e.type === 'titre' && travees(e.objet).size ? `${arretDe(e)}|${e.objet.id}` : arretDe(e)); // deux titres se partagent parfois une travée
+  const LIEUX = Object.entries(ARR).filter(([k]) => k !== 'salle' && k !== 'table').map(([k, a]) => ({ k, x: a.vise[0], z: a.vise[2], r: k.startsWith('titre-') ? 235 : 150, e: PAR_ARRET.has(k) ? { type: 'periodique', objet: PAR_ARRET.get(k) } : modele.cles.get(k) })).filter((p) => p.e && !(ZONES.length && p.k.startsWith('titre-')));
+  for (const q of ZONES) if (q.e?.type === 'titre' && ARR[q.arret]) { // les tablettes d'un titre dans une travée : un seul lieu, dont le regard dit s'il est en haut ou en bas
+    const k = `${q.arret}|${q.e.objet.id}`, v = (q.x[1] - q.x[0]) * (q.y[1] - q.y[0]); let p = LIEUX.find((l) => l.k === k);
+    if (!p) LIEUX.push(p = { k, x: 0, y: 0, z: 0, v: 0, r: 235, e: { ...q.e, arret: q.arret } });
+    for (const c of ['x', 'y', 'z']) p[c] = (p[c] * p.v + ((q[c][0] + q[c][1]) / 2) * v) / (p.v + v);
+    p.v += v;
+  }
   /** De quoi l'on est assez près, en marchant, pour que ce soit là que l'on est. */
   function situer(net = false) {
     const { pos, dir } = regarder(), h = Math.hypot(dir.x, dir.z) || 1;
     let mieux = null, force = 0;
     for (const p of LIEUX) {
-      const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), c = (dx * dir.x + dz * dir.z) / (d * h), s = c < 0.3 ? 0 : (1 - d / p.r) * (0.4 + 0.6 * c) + (p.k === lieu ? 0.08 : 0);
+      const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), c = (dx * dir.x + dz * dir.z) / (d * h), s = c < 0.3 ? 0 : (1 - d / p.r) * (0.4 + 0.6 * c) + (p.k === lieu ? 0.08 : 0) - (p.y ? Math.abs(pos.y + (dir.y / h) * d - p.y) / 500 : 0);
       if (d < p.r && s > force) { force = s; mieux = p; }
     }
     const k = mieux?.k || 'salle', t = performance.now();
     if (k !== candidat) { candidat = k; depuis = t; }
     if (k === lieu || (!net && t - depuis < 260)) return;
-    lieu = k; etat = mieux ? { ...mieux.e } : { type: 'salle' };
+    const avant = etat; lieu = k; etat = mieux ? { ...mieux.e } : { type: 'salle' };
     if (enVue.size) { const l = [...enVue]; enVue.clear(); for (const y of l) if (y !== sorti) repos(y, 420); }
-    surLieu(etat);
+    if (etat.type !== avant.type || etat.objet !== avant.objet) surLieu(etat); // d'une travée à l'autre d'un même titre, la fiche reste la sienne
   }
   /** Se rendre à pied en un point du sol ; vrai si l'on peut s'en approcher. */
   function marcherVers(x, z, rayon = 60) {
@@ -724,7 +771,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   /** cible : { type, objet, … } ou null. Rend visible ce qui est désigné, par la souris comme par la liste. */
   function survol(c) {
     if (c?.type === 'sol') { if (!route) { montrer(c.x, c.z, 0.62); demander(); } c = null; } else cacherRepere();
-    if (survole && c && survole.type === c.type && survole.objet === c.objet) return;
+    if (survole && c && survole.type === c.type && survole.objet === c.objet && survole.arret === c.arret) return;
     if (!survole && !c) return;
     if (survole) {
       const p = surPile(survole);
@@ -755,26 +802,36 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     rayon.direction.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
   }
   // le meuble d'un périodique : ce qui entoure ses numéros
-  const autour = modele.periodiques.map((P) => { const p = P.numeros.map((n) => J.objets[n.dessin].p), m = (i) => p.reduce((s, q) => s + q[i], 0) / p.length; return { P, cx: m(0), cz: m(2), bas: Math.max(...p.map((q) => q[1])) + 44 }; });
+  const autour = ZONES.length ? [] : modele.periodiques.map((P) => { const p = P.numeros.filter((n) => n.dessin !== undefined && !n.coin).map((n) => J.objets[n.dessin].p), m = (i) => p.reduce((s, q) => s + q[i], 0) / p.length; return { P, cx: m(0), cz: m(2), bas: Math.max(...p.map((q) => q[1])) + 44 }; });
   /** Ce que veut dire un point touché dans la salle. À portée de main, on prend ; plus loin, on s'approche. */
   function reconnaitre(q) {
     const loin = q.d > PORTEE;
     if (q.objet >= 0) {
-      const { o, objet: m } = objets[q.objet];
+      const { o, objet: m, note } = objets[q.objet];
+      if (note?.quoi === 'disque') return loin && etat.objet !== note.coin ? { type: 'coin', objet: note.coin } : { type: 'papier', objet: note };
+      if (!m) { const t = note && modele.cles.get(`titre-${note.titre}`)?.objet; return !note ? { type: 'rien' } : loin && t && (etat.objet !== t || o.a !== arretDe(etat)) ? { type: 'titre', objet: t, ...(ARR[o.a] ? { arret: o.a } : {}) } : { type: 'papier', objet: note }; }
       if (o.g === 'volume') {
-        if (loin && (etat.type !== 'titre' || etat.objet !== m.titre)) return { type: 'titre', objet: m.titre };
+        if (loin && (etat.type !== 'titre' || etat.objet !== m.titre || (ARR[o.a] && o.a !== arretDe(etat)))) return { type: 'titre', objet: m.titre, ...(ARR[o.a] ? { arret: o.a } : {}) };
         if (q.m !== 'bleu') return { type: 'volume', objet: m };
         // chaque signet porte son rang dans les coordonnées de sa texture : une bande de trois centimètres chacun
         return { type: 'coupure', objet: modele.cles.get(o.signets[Math.floor(salle.forme.attributes.uv.getY(q.s) / 3 + 1e-3)])?.objet || m.coupures[0] };
       }
-      if (o.g === 'numero') return !loin || (etat.type === 'periodique' && etat.objet === m.titre) ? { type: 'numero', objet: m } : { type: 'periodique', objet: m.titre };
+      if (o.g === 'numero') { // au pupitre de son titre, ou exposé dans un coin de la salle : de loin, c'est là que l'on va
+        const ou = modele.cles.get(o.coin) || { type: 'periodique', objet: m.titre };
+        return !loin || etat.objet === ou.objet ? { type: 'numero', objet: m } : { ...ou };
+      }
       const { tas } = m.exemplaire;
       return !loin || (etat.type === 'tas' && etat.objet === tas) ? { type: 'coupure', objet: m.exemplaire.coupures[0] } : { type: 'tas', objet: tas };
     }
-    for (const o of J.notes) if ((!loin || etat.objet?.id === LIEU.papiers[o.quoi]) && touche.fromArray(o.p).distanceTo(q.p) < o.r) return { type: 'papier', objet: o };
+    for (const o of J.notes || []) if ((!loin || (LIEU.papiers && etat.objet?.id === LIEU.papiers[o.quoi])) && touche.fromArray(o.p).distanceTo(q.p) < o.r) return { type: 'papier', objet: o };
     const { x, y, z } = q.p, versSol = (r) => { const b = marche.proche(x, z, r); return b && Math.hypot(b[0] - oeil.pos.x, b[1] - oeil.pos.z) > 16 ? { type: 'sol', x: b[0], z: b[1] } : null; };
-    if (q.m === 'mur') return y > 250 ? null : versSol(y < 1 ? 55 : 95);
-    if (x < LIEU.meubles.x) for (const [cle, a, b] of LIEU.meubles.liste) if (z > a && z < b) { const t = modele.cles.get(cle).objet; return etat.objet === t && !loin ? { type: 'rien' } : { type: 'titre', objet: t }; }
+    if (q.m === 'mur') return y > HAUTEUR - 50 ? null : versSol(y < 1 ? 55 : 95);
+    if (ZONES.length) { // le meuble devant lequel on est déjà ne mène nulle part ; une autre travée du même titre, si
+      const q_ = zoneDe(ZONES, [x, y, z]), e = q_?.e;
+      if (e) return etat.objet === e.objet && (e.type !== 'titre' || !ARR[q_.arret] || (q_.arret === arretDe(etat) && !loin)) ? { type: 'rien' } : { ...e, ...(ARR[q_.arret] ? { arret: q_.arret } : {}) };
+      return (loin && versSol(95)) || { type: 'rien' };
+    }
+    if (LIEU.meubles && x < LIEU.meubles.x) for (const [cle, a, b] of LIEU.meubles.liste) if (z > a && z < b) { const t = modele.cles.get(cle).objet; return etat.objet === t && !loin ? { type: 'rien' } : { type: 'titre', objet: t }; }
     for (const { P, cx, cz, bas } of autour) if (Math.hypot(x - cx, z - cz) < 33 && y < bas) return etat.objet === P ? { type: 'rien' } : { type: 'periodique', objet: P };
     for (const K of modele.coins) { const q_ = K.zone; if (x > q_.x[0] && x < q_.x[1] && y > q_.y[0] && y < q_.y[1] && z > q_.z[0] && z < q_.z[1]) return etat.objet === K ? { type: 'rien' } : { type: 'coin', objet: K }; }
     for (const t of modele.tas) { const a = ARR[t.id].vise, d = Math.hypot(x - a[0], z - a[2]); if (d < 30 && y < a[1] + 26) return etat.objet === t ? { type: 'rien' } : { type: 'tas', objet: t }; }
@@ -804,7 +861,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     }
     tracer(x, y);
     const la = salle.toucher(rayon);
-    if (la.p.z > I.z && Math.hypot(la.p.x - I.x, la.p.y - I.y) < I.r) return { type: 'lumiere' };
+    if (I && la.p.z > I.z && Math.hypot(la.p.x - I.x, la.p.y - I.y) < I.r) return { type: 'lumiere' };
     if (versTable(la)) return { type: 'table', objet: modele.table };
     const c = reconnaitre(la);
     if (c?.type === 'volume') for (const [dx, dy] of [[5, 0], [-5, 0]]) { tracer(x + dx, y + dy); const q = salle.toucher(rayon); if (q.m === 'bleu' && q.objet >= 0) return reconnaitre(q); }
@@ -879,7 +936,14 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
   // au clavier, on désigne ce qui est au centre de l'image
   let central = false;
   const centre = () => { const r = canevas.getBoundingClientRect(), [l, h] = libre(marges); return [r.left + marges.g + l / 2, r.top + marges.h + h / 2]; };
-  function choisir(c) { surSurvol(null); if (c?.type === 'sol') marcherVers(c.x, c.z); else if (c) surChoix(c); }
+  function choisir(c) {
+    surSurvol(null);
+    if (c?.type === 'sol') { marcherVers(c.x, c.z); return; }
+    if (!c) return;
+    if (c.type === 'titre' && etat.type === 'titre' && c.objet === etat.objet && c.arret) { aller({ ...etat, arret: c.arret }); return; } // la page est déjà sur ce titre : seule la place change
+    designee = c.arret ? c : null;
+    surChoix(c);
+  }
   const surAppui = (e) => {
     if (e.button) return;
     canevas.setPointerCapture(e.pointerId);
@@ -933,14 +997,13 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     salle.eclairer(nom);
     commun.uAmb.value.set(...A.amb); commun.uPic.value.set(...A.pic); commun.uSoleil.value.set(...A.soleil); commun.uJeu.value.set(...A.jeu);
     f.forceHalo.value = A.halo; f.voile.value = A.voile; tirage.seuil = A.seuil;
-    const d = salle.matieres.dehors.uniforms, l = salle.lampes.uniforms;
-    d.uCiel.value.set(...A.ciel); l.uTube.value.set(...A.tube); l.uAmpoule.value.set(...A.ampoule); l.uAllume.value.set(...A.allume); l.uEteint.value.set(...A.eteint);
+    salle.matieres.dehors.uniforms.uCiel.value.set(...A.ciel); salle.allumer(A);
     salle.matieres.bleu.uniforms.uEmet.value = A.bleu; table.bleu.uniforms.uEmet.value = A.bleuTable;
     oeil.expo = tour === 'libre' ? clarteEn(oeil.pos.x, oeil.pos.z) : A.oeil[arretDe(etat)] || 1;
     // ce que renvoient les surfaces satinées : la salle elle-même, vue du milieu de l'allée
     salle.ombrer(camera); ombreAFaire = false;
     commun.uBrut.value = 1; commun.uCube.value = null; commun.uEnv.value = 0; table.groupe.visible = false; sol.uReflet.value = null; commun.uOeil.value.copy(commun.uEnvLieu.value);
-    const neuf = reflets.fromScene(monde, 0, 2, 1400, { size: 128, position: commun.uEnvLieu.value.clone() });
+    const neuf = reflets.fromScene(monde, 0, 2, portee - 100, { size: 128, position: commun.uEnvLieu.value.clone() });
     env?.dispose(); env = neuf;
     commun.uCube.value = env.texture; commun.uCubeN.value = env.texture.mipmaps.length - 1; commun.uEnv.value = 1; commun.uBrut.value = 0; table.groupe.visible = true; sol.uReflet.value = miroir.texture;
     if (!vif) mouvoir('fondu', 900, (t) => { fondu = 0.35 + 0.65 * t; }, null, sortie);

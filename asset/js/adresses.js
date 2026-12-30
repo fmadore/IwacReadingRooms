@@ -9,11 +9,12 @@ const DEFAUT = {
   version: '', // change l'adresse des fichiers à chaque version du module
   images: 'copies', // « omeka » : les images de la collection, mises au net ici ; « copies » : déjà nettes, dans le dossier de la salle
   files: '', iiif: '', // où Omeka garde ses images, et son service IIIF
+  held: null, missing: [], // une page autonome n'emporte parfois que quelques images : les documents qui ont la leur, et ce qu'elle dit des autres, ligne par ligne
   records: '', recordKey: 'identifier', // les notices : <records><identifiant>, ou <records><numéro>
   home: '', // l'accueil du site
   page: '', // cette salle, en pleine page : là où mène « Agrandir », depuis un bloc
   search: '', // la page de recherche ; vide : il n'y en a pas
-  rooms: [], // les autres salles : { title, url }
+  rooms: [], // les autres salles : { id, title, url }
   embedded: false, // dans un bloc de page
   list: false, // commencer par la liste, sans la 3D : l'autre lien du bloc y mène
 };
@@ -34,7 +35,7 @@ export const recherche = (journal, de, a) => (reglages.search ? `${reglages.sear
 /** Reçoit un fichier en comptant les octets au passage. */
 export async function recevoir(url, compter = () => {}) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`Fichier absent (${r.status}) : ${url}`);
+  if (!r.ok) throw Object.assign(new Error(`Fichier absent (${r.status}) : ${url}`), { statut: r.status });
   if (!r.body) { const b = await r.blob(); compter(b.size); return b; }
   const lecteur = r.body.getReader(), morceaux = [];
   for (;;) {

@@ -32,7 +32,7 @@
 // The IWAC theme keeps a reader's choice of light or dark in this browser: follow it before anything is painted.
 try { const theme = localStorage.getItem('iwac-theme-preference'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch { /* the system's preference then decides */ }
 </script>
-<script type="application/json" id="settings">{"lang":"fr","room":"togo","assets":"/modules/IwacReadingRooms/asset/","version":"0.0.0","images":"omeka","files":"https://islam.zmo.de/files/","iiif":"https://islam.zmo.de/iiif/3/","records":"https://islam.zmo.de/afrique_ouest/item/","recordKey":"identifier","home":"/s/afrique_ouest","page":"/s/afrique_ouest/salle-de-lecture/togo","search":"https://islam.zmo.de/afrique_ouest/recherche","rooms":[],"embedded":false,"list":false}</script>
+<script type="application/json" id="settings">{"lang":"fr","room":"togo","assets":"/modules/IwacReadingRooms/asset/","version":"0.0.0","images":"omeka","files":"https://islam.zmo.de/files/","iiif":"https://islam.zmo.de/iiif/3/","records":"https://islam.zmo.de/afrique_ouest/item/","recordKey":"identifier","home":"/s/afrique_ouest","page":"/s/afrique_ouest/salle-de-lecture/togo","search":"https://islam.zmo.de/afrique_ouest/recherche","rooms":[{"title":"Une grande salle pour cinq pays","url":"/s/afrique_ouest/salle-de-lecture/grande-salle"}],"embedded":false,"list":false}</script>
 <script type="module" src="/modules/IwacReadingRooms/asset/js/app.js?v=0.0.0" onerror="document.getElementById('app').classList.add('liste')"></script>
 </head>
 <body>

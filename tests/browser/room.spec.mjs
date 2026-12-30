@@ -1,33 +1,10 @@
 // The room as a reader meets it: in both languages, as a list, inside a site page, and when something is missing.
-import fs from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base } from '@playwright/test';
+import { asList, expect, follow, problems, test } from './page.mjs';
 
 const FR = '/s/afrique_ouest/salle-de-lecture/togo', EN = '/s/westafrica/reading-room/togo';
-const picture = fs.readFileSync(new URL('../../asset/rooms/togo/img/apercu-jour-large.webp', import.meta.url));
 
-const test = base.extend({
-  /** What the page complained of. A test that expects a complaint empties it. */
-  said: [async ({ page }, use) => {
-    const said = [];
-    page.on('pageerror', (e) => said.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') said.push(m.text()); });
-    await use(said);
-    expect(said).toEqual([]);
-  }, { auto: true }],
-  /** The collection's images never come from its server: one picture stands for all of them. */
-  images: [async ({ page }, use) => {
-    const asked = [];
-    await page.route('https://islam.zmo.de/**', (route) => { asked.push(route.request().url()); return route.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: picture }); });
-    await use(asked);
-  }, { auto: true }],
-});
-
-/** The reader's own choice, « Without 3D »: nothing is drawn, and the list fills the page. */
-const asList = (page) => page.addInitScript(() => localStorage.setItem('iwac-reading-rooms-liste', 'true'));
 /** Documents that an earlier visit left on the table. */
 const leftAside = (page, ...keys) => page.addInitScript((documents) => localStorage.setItem('iwac-reading-rooms-togo-table', JSON.stringify({ documents, ordre: 'trouvaille' })), keys);
-const problems = async (page) => (await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`);
 
 for (const { lang, url, title, open, records } of [
   { lang: 'fr', url: FR, title: 'Dans les rayonnages', open: 'Ouvrir la notice', records: 'https://islam.zmo.de/afrique_ouest/item/' },
@@ -278,6 +255,9 @@ test('without WebGL, the page says so and the list does the rest', async ({ page
   await expect(page.locator('#avis')).toBeVisible();
   await page.locator('#contenu a[href="#titre-togo-presse"]').first().click();
   await expect(page.locator('#contenu h2')).toContainText('Togo-Presse');
+  // The scanned clipping is not part of the drawing: the list shows it.
+  await follow(page, 'iwac-article-0012394');
+  await expect(page.locator('#contenu .une :is(canvas[data-la], img)').first()).toBeVisible();
   said.length = 0;
 });
 
@@ -305,6 +285,12 @@ test.describe('without JavaScript', () => {
 test.describe('drawn', () => {
   // One after the other: without a graphics card, a single room keeps every processor busy.
   test.describe.configure({ mode: 'default' });
+  /** What is drawn makes a large picture. An empty canvas, or a black one, makes one of a few kilobytes. */
+  const drawn = async (page, what) => {
+    const picture = await page.locator('#dessin').screenshot({ timeout: 60_000 });
+    expect(picture.length, what).toBeGreaterThan(80_000);
+    return picture;
+  };
 
   test('the room is drawn, and one can walk, open a volume and put it back @drawing', async ({ page }) => {
     test.setTimeout(240_000);
@@ -312,15 +298,34 @@ test.describe('drawn', () => {
     await page.goto(EN);
     const app = page.locator('#app'), room = page.locator('#dessin'), card = page.locator('#cartel-titre');
     await expect(app).toHaveAttribute('data-dessin', 'pret', { timeout: 120_000 });
-    // An empty canvas makes a picture of a few kilobytes.
-    const start = await room.screenshot({ timeout: 60_000 });
-    expect(start.length).toBeGreaterThan(80_000);
+    const start = await drawn(page, 'the room');
     await page.getByRole('button', { name: 'Forward' }).click();
     await expect.poll(async () => (await room.screenshot({ timeout: 60_000 })).equals(start), { timeout: 60_000 }).toBe(false);
     await page.evaluate(() => { location.hash = 'volume-togo-presse-2015-t3'; });
     await expect(card).toContainText('2015');
     await page.locator('#reculer').click({ timeout: 60_000 });
     await expect(card).toHaveText('Togo-Presse');
+  });
+
+  test('a page is there when one looks at it closely: an issue, a bound clipping, a loose one @drawing', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 640, height: 480 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(EN);
+    const app = page.locator('#app');
+    await expect(app).toHaveAttribute('data-dessin', 'pret', { timeout: 120_000 });
+    for (const [key, name] of [['iwac-issue-0001491', '197'], ['iwac-article-0012394', 'Tabaski'], ['iwac-article-0008764', 'zakat']]) {
+      await page.evaluate((k) => { location.hash = k; }, key);
+      await expect(page.locator('#cartel-titre')).toContainText(name);
+      await page.keyboard.press('Enter');
+      await expect(app).toHaveClass(/\bpres\b/);
+      await drawn(page, `${key}, up close`);
+      await page.keyboard.press('Escape');
+      await expect(app).not.toHaveClass(/\bpres\b/);
+    }
+    // An eye sent nowhere stayed there: the drawing was black until the page was loaded again.
+    await page.evaluate(() => { location.hash = 'salle'; });
+    await drawn(page, 'the room, afterwards');
   });
 
   test('documents set aside lie side by side, and leaving the table leads back where one was @drawing', async ({ page }) => {

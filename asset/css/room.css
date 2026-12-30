@@ -15,6 +15,7 @@
   --surface:light-dark(#fdfcfb,#110c08); --creux:light-dark(#f4f1ef,#0b0704); --leve:light-dark(#faf8f6,#1a1510);
   --encre:light-dark(#13161c,#e7e4df); --encre-forte:light-dark(#05070c,#f7f5f1); --encre-claire:light-dark(#3f4349,#b5b0aa); --encre-douce:light-dark(#5a5e63,#99948f);
   --filet:light-dark(#e2e5e8,#26211a); --bord:light-dark(#ced1d6,#352f28); --bord-fort:light-dark(#aeb1b7,#534c44);
+  --hachures:repeating-linear-gradient(135deg,var(--bord) 0 1px,transparent 1px 5px); /* ce que la collection ne montre pas */
   --bleu:light-dark(#18298d,#7aa2ff); --bleu-vif:light-dark(#132278,#90baff); --sur-bleu:light-dark(#fff,#0f0a05); --bouton:light-dark(#18298d,#3f62d8); --bouton-vif:light-dark(#132278,#3556c6);
   --titre:"Besley",Rockwell,Georgia,serif; --texte:"Source Serif 4",Georgia,"Times New Roman",serif;
   --outil:"Public Sans",system-ui,"Segoe UI",sans-serif; --etroit:"Fira Sans Condensed","Arial Narrow",system-ui,sans-serif;
@@ -77,7 +78,7 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .app[data-dessin=pret] canvas{opacity:1}
 /* ce que l'on quitte s'en va en glissant, par-dessus l'image qui a déjà changé */
 .salle .calque{opacity:1;transition:none;pointer-events:none}
-.app[data-dessin=absent] :is(canvas,.pas){display:none}
+.app[data-dessin=absent] :is(.salle canvas,.pas){display:none}/* le dessin seulement : les images de la liste sont des canvas, elles aussi */
 .attente,.astuce,.bulle,.cartel{background:var(--surface);border:1px solid var(--bord-fort);color:var(--encre);font:500 .9375rem/1.4 var(--outil)}
 .attente{position:absolute;left:50%;top:1rem;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);padding:.6rem .9rem;text-align:center}
 .jauge{display:block;height:3px;margin-top:.45rem;background:var(--bord)}
@@ -125,7 +126,7 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .cartel .actes{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.65rem}
 .cartel .actes>*{min-height:40px;padding-block:.35rem}
 .app.document .cartel{max-width:18.5rem}
-.app:not(.document) .actes,.app.pres .actes,.app.ouverte .cartel,.app.pres:not([data-arret=table]) .cartel,.cartel[hidden],#decote-cartel{display:none}
+.app:not(.document,.mene) .actes,.app.pres .actes,.app.ouverte .cartel,.app.pres:not([data-arret=table]) .cartel,.cartel[hidden],#decote-cartel{display:none}
 .pas{display:grid;grid-template-columns:repeat(3,auto);gap:3px;margin-left:auto}
 .pas button{width:44px;height:44px;padding:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pas [data-pas=arriere]{grid-column:2}
@@ -249,8 +250,8 @@ button[disabled]{color:var(--encre-douce);border-color:var(--bord);cursor:defaul
 .chapo{font-size:1.1875rem;line-height:1.5;text-wrap:pretty}
 h2{font:800 clamp(1.5rem,1.25rem + .8vw,1.95rem)/1.12 var(--titre);letter-spacing:-.01em;color:var(--encre-forte);text-wrap:balance}
 h2.manchette{font:600 clamp(1.45rem,1.2rem + .8vw,1.85rem)/1.2 var(--texte);letter-spacing:-.005em}
-/* L'éwé et le kabyè ont des lettres (ɔ, ɖ, ɛ, ɣ, ɩ, ʋ) que nos polices n'ont pas : tout le titre prend alors une police du système qui les a, plutôt que d'en mêler deux. */
-:lang(ee),:lang(kbp),h2:lang(ee),h2:lang(kbp){font-family:Cambria,"Noto Serif","Times New Roman",serif}
+/* L'éwé, le kabyè et le dendi ont des lettres (ɔ, ɖ, ɛ, ɣ, ɩ, ʋ) que nos polices n'ont pas : tout le titre prend alors une police du système qui les a, plutôt que d'en mêler deux. */
+:is(:lang(ee),:lang(kbp),:lang(ddn)),h2:is(:lang(ee),:lang(kbp),:lang(ddn)){font-family:Cambria,"Noto Serif","Times New Roman",serif}
 h3{font:600 1rem/1.35 var(--etroit);color:var(--encre)}
 .sous{color:var(--encre-claire)}
 .note{font:400 .9375rem/1.5 var(--outil);color:var(--encre-claire)}
@@ -267,7 +268,7 @@ h3{font:600 1rem/1.35 var(--etroit);color:var(--encre)}
 .registre h3{padding-block:.9rem .3rem;color:var(--encre-claire)}
 .registre li{border-top:1px solid var(--filet)}
 .registre li:last-child{border-bottom:1px solid var(--filet)}
-.registre li>a{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1rem;align-items:baseline;padding-block:.6rem;text-decoration:none}
+.registre li>:is(a,p){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1rem;align-items:baseline;padding-block:.6rem;text-decoration:none}
 .registre b{font:600 1.125rem/1.3 var(--texte)}
 .registre a:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
 .registre span{font:400 .9375rem/1.35 var(--outil);color:var(--encre-claire)}
@@ -275,6 +276,8 @@ h3{font:600 1rem/1.35 var(--etroit);color:var(--encre)}
 .registre .n{grid-column:2;grid-row:1;text-align:right;color:var(--encre)}
 .registre .absent b{color:var(--encre-claire)}
 .registre .absent .n{color:var(--encre-douce)}
+.registre b .sortir{width:.9rem;height:.9rem;margin:0 0 -.1rem .3rem}
+.registre>div+ul>li:first-child{border-top:0}
 
 /* Un titre relié : une année par ligne, un trimestre par colonne */
 .fait.fiches dt{color:var(--encre);font-weight:600}
@@ -289,6 +292,7 @@ h3{font:600 1rem/1.35 var(--etroit);color:var(--encre)}
 .trimestres a:hover{background:var(--creux)}
 .trimestres svg{display:block;width:100%;height:1.05rem;border-bottom:1px solid var(--bord-fort)}
 .trimestres path,.bande path{stroke:var(--bleu);stroke-width:2;fill:none;vector-effect:non-scaling-stroke}
+.trimestres .pale{stroke:color-mix(in oklab,var(--bleu) 50%,var(--surface))} /* on n'en a que la notice */
 .trimestres .rien{display:block;color:var(--encre-douce);padding-left:.4rem;font-weight:600}
 .trimestres .lacune th{font-size:.9375rem;line-height:1.15;color:var(--encre-claire)}
 .trimestres .lacune td{padding:.55rem .4rem;font:400 .9375rem/1.4 var(--outil);color:var(--encre-claire)}
@@ -348,11 +352,24 @@ details p+p,details ul+p,details ul+h4{margin-top:.6rem}
 details h4{font:600 1rem/1.4 var(--etroit);color:var(--encre)}
 details .note ul{padding-left:1.05rem;list-style:disc}
 details .note li+li{margin-top:.3rem}
+/* une grande salle se déplie : par pays, par année. Ce qu'un pli contient n'est écrit qu'une fois ouvert */
+[data-pli]>summary b{flex:1;font:600 1.125rem/1.3 var(--texte)}
+[data-pli]>summary .n{font:400 .9375rem/1.35 var(--outil);color:var(--encre)}
+[data-pli]>summary:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
+.registre>div>[data-pli]:first-child{border-top:0}
+.registre [data-pli]>summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:0 .6rem;padding-block:.6rem}
+.registre [data-pli]>summary .n{grid-column:2;grid-row:auto;text-align:left;color:var(--encre-claire)}
+[data-pli]>div{padding:0 0 1.2rem}
+.registre [data-pli]>div>h3:first-child{padding-top:.2rem}
+[data-pli] .unes{border-top:0;padding-top:.4rem}
 
 /* les numéros complets : leurs vraies unes */
 .unes{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.2rem,1fr));gap:1.25rem .9rem;border-top:1px solid var(--encre);padding-top:1rem}
 .unes a{display:block;text-decoration:none}
 .mini{display:block;aspect-ratio:256/362;border:1px solid var(--bord-fort);background:var(--creux) var(--planche) calc(var(--c)*100%/max(var(--colonnes) - 1,1)) calc(var(--r)*100%/max(var(--rangs) - 1,1))/calc(var(--colonnes)*100%) calc(var(--rangs)*100%) no-repeat}
+.mini.disque{aspect-ratio:1;background-size:calc(var(--colonnes)*100%) calc(var(--rangs)*141.40625%);background-position-y:calc(var(--r)*141.40625%/(var(--rangs)*1.4140625 - 1))}/* une pochette est carrée : le haut de sa case ; dessous, il n'y a que sa matière (tools/workshop/kit/disques.py) */
+.mini.hachuree:not([data-la]){background:var(--hachures),var(--creux)}
+canvas.mini{width:100%;object-fit:contain}/* une couverture n'a pas toujours la forme des autres : jamais étirée */
 .unes a:hover .mini{border-color:var(--encre);outline:1px solid var(--encre)}
 .unes .designe .mini{outline:3px solid var(--bleu)}
 .unes b{display:block;margin-top:.45rem;font:600 1.0625rem/1.25 var(--etroit)}
@@ -380,6 +397,13 @@ details .note li+li{margin-top:.3rem}
 .sommaire summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;font:600 1.0625rem/1.35 var(--texte)}
 .sommaire summary::before{margin-top:.42rem}
 .sommaire .capitales{font-size:.9375rem;line-height:1.4;letter-spacing:.015em}
+ul.sommaire li{padding-block:.55rem;border-bottom:1px solid var(--filet);font:600 1.0625rem/1.35 var(--texte)}
+/* ce que la salle ne peut pas montrer : une feuille de hachures, et pourquoi */
+.absente{display:grid;grid-template-columns:2.4rem minmax(0,1fr);gap:.8rem;align-items:center;font:500 .9375rem/1.4 var(--outil)}
+.absente::before{content:"";min-height:3.3rem;border:1px solid var(--bord-fort);background:var(--hachures),var(--creux)}
+.absente + figcaption{display:none}
+/* la place d'un texte qui arrive : des lignes vides, à la hauteur qu'il prendra à peu près */
+.attendu{min-height:calc(var(--lignes)*1.55em);background:repeating-linear-gradient(transparent 0 calc(1.55em - 1px),var(--filet) calc(1.55em - 1px) 1.55em)}
 .sommaire small{letter-spacing:0;display:block;font:500 .875rem/1.35 var(--outil);color:var(--encre-claire)}
 /* la table : les documents mis de côté, l'un après l'autre */
 .decotes{border-top:1px solid var(--encre)}
@@ -433,7 +457,7 @@ details .note li+li{margin-top:.3rem}
 @media (hover:none){.pied .clavier{display:none}}
 .pied .clavier{margin-bottom:.8rem;color:var(--encre-claire)}
 /* très étroit, ou texte très agrandi : une seule colonne */
-@container (max-width:15rem){.registre li>a,.fait{grid-template-columns:minmax(0,1fr)}.registre .n{grid-column:1;grid-row:auto;text-align:left}.fait{row-gap:0}.fait dd+dt{margin-top:.4rem}}
+@container (max-width:15rem){.registre li>:is(a,p),.fait{grid-template-columns:minmax(0,1fr)}.registre .n{grid-column:1;grid-row:auto;text-align:left}.fait{row-gap:0}.fait dd+dt{margin-top:.4rem}}
 .visuel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important}}
 @media (forced-colors:active){.legende dt,.jauge i{background:Highlight;forced-color-adjust:none}}
@@ -453,6 +477,7 @@ details .note li+li{margin-top:.3rem}
   .adresse{display:block;margin-top:.35rem;font:400 .875rem/1.4 var(--outil);color:var(--encre-claire);overflow-wrap:anywhere}
   .une :is(img,canvas){width:auto;max-width:100%;max-height:220mm}
   .decotes>li,.garde,.une,.suite li,.sommaire details{break-inside:avoid}
+  .attendu{display:none}
   .deux{display:block}
   .garde{position:static;max-height:none;overflow:visible;border-bottom:1px solid var(--filet);box-shadow:none}
   .garde.pliee #garde-corps{display:block}

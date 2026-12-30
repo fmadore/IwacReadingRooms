@@ -1,15 +1,17 @@
 // Ce qui vient de la collection tel quel, et que les pages dessinées reçoivent : le logo d'un journal, et les coupures numérisées.
 // Une page se dessine avec ce qui est déjà là ; l'image qui arrive ensuite, ou qui arrive en plus fin, la fait redessiner.
 
-import { lireImage, aPlusFin } from './images.js';
+import { lireImage, aPlusFin, absente } from './images.js';
+import { reglages } from './adresses.js';
 import { ligne } from './etiquettes.js';
 import { jourSemaine, MOIS } from './modele.js';
 
 const GARDE = 28, images = new Map(); // la dernière demandée est à la fin
 const ratees = new Map(), REPIT = 4000; // celles qui n'ont pas pu venir, et quand : on ne les redemande pas aussitôt
 let mots = { arrive: [], ratee: [] };
-/** Ce que la page écrit à la place d'une coupure attendue, ligne par ligne, dans sa langue. */
+/** Ce que la page écrit dans sa langue sur le papier : à la place d'une coupure attendue, ligne par ligne ; et sur une fiche de carton (carton). */
 export const nommer = (m) => { mots = m; };
+export const dits = () => mots;
 /** L'image, la meilleure déjà arrivée ; sinon null. `suite` est appelée chaque fois qu'il en arrive une meilleure.
  *  Une panne l'appelle aussi : la page le dit alors. reste : à garder toute la visite. fine : elle se lira de près. */
 export function vraie(f, suite, { compter, reste, fine } = {}) {
@@ -41,19 +43,21 @@ export function imprimer(x, image, px, py, l, h, ou = null) {
 
 /** Entre les crochets, tant que la coupure n'est pas là : un mot de la page, dans le bleu de la collection. r : sa place, en pixels ; k : pixels par centimètre. */
 export function annoncer(x, f, r, k) {
-  const L = ratees.has(f) && !images.has(f) ? mots.ratee : mots.arrive, corps = Math.min(1.9 * k, r.l / 8);
+  const L = absente(f) ? reglages.missing : ratees.has(f) && !images.has(f) ? mots.ratee : mots.arrive, corps = Math.min(1.9 * k, r.l / 8);
   x.save(); x.textBaseline = 'alphabetic'; x.fillStyle = 'rgba(35,71,168,.84)';
   L.forEach((t, i) => ligne(x, t, r.x + r.l / 2, r.y + Math.min(r.h * 0.42, 6 * k) + i * corps * 1.35, r.l * 0.88, corps, 'Fira Sans Condensed'));
   x.restore();
 }
 
 const NOIR = 'rgba(24,22,26,.92)';
+/** Le nom d'un journal dont on n'a pas le logo, composé en capitales sur toute la largeur. */
+export const nomEnTete = (x, L, k, nom) => { x.textBaseline = 'alphabetic'; x.fillStyle = NOIR; ligne(x, nom.toUpperCase(), L / 2, 4.6 * k, L - 3 * k, 4.4 * k, 'Besley', { graisse: 800 }); };
 /** Le haut d'une première page : le vrai logo, et la date à côté ; sans logo, le nom composé. Rend la hauteur prise. k : pixels par centimètre. date : rien si l'on ne fait que passer. */
 export function manchette(x, L, k, nom, logo, date) {
-  const m = 1.5 * k, l = 18.4 * k, h = l * (logo ? logo.height / logo.width : 0.303), X = m + l + 0.8 * k, w = L - m - X;
+  const m = 1.5 * k, l = logo ? Math.min(18.4 * k, (7 * k * logo.width) / logo.height) : 18.4 * k, h = l * (logo ? logo.height / logo.width : 0.303), X = m + l + 0.8 * k, w = L - m - X; // un logo presque carré se fait plus petit
   x.textBaseline = 'alphabetic'; x.fillStyle = NOIR;
   if (logo) imprimer(x, logo, m, 1.15 * k, l, h);
-  else { ligne(x, nom.toUpperCase(), L / 2, 4.6 * k, L - 2 * m, 4.4 * k, 'Besley', { graisse: 800 }); x.fillRect(m, 5.3 * k, L - 2 * m, Math.max(1, 0.12 * k)); }
+  else { nomEnTete(x, L, k, nom); x.fillRect(m, 5.3 * k, L - 2 * m, Math.max(1, 0.12 * k)); }
   if (date) {
     const mot = (t, y, corps, plus) => ligne(x, t, logo ? X + w / 2 : L / 2, y * k, logo ? w : L * 0.6, corps * k, 'Fira Sans Condensed', plus);
     if (!logo) mot(`${date.complete ? `${jourSemaine(date)} ` : ''}${date.j || ''} ${MOIS[date.m - 1] || ''} ${date.a}`, 6.55, 1.05);

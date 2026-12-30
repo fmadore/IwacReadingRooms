@@ -6,7 +6,14 @@ An Omeka S module that opens the [Islam West Africa Collection](https://islam.zm
 
 Readers walk through a 3D reading room, pull out a bound volume or lift a loose newspaper from a pile, and come across what the collection has kept there: press clippings about Islam and Muslims, and Islamic periodicals. What brings two documents together is a binding, a shelf or a fall, not a keyword.
 
-The first room is in Togo. It holds 329 press clippings and 21 complete issues of the collection. The module is made for several: one folder each, one place each.
+There are two rooms, and one folder is enough to add another.
+
+| Room | What it is | What it holds |
+|---|---|---|
+| `togo` | One place, drawn after photographs. The state press is bound; the private press is heaped in a box, on a chair, on the floor. | 329 press clippings and 21 issues of two Islamic periodicals |
+| `grande-salle` | No place: a large room that exists in no city, and says so at its door. One side is in very good order, with 1,138 bound volumes from Côte d'Ivoire, Burkina Faso and Benin. At the back nothing is sorted. Between the two stand the Islamic periodicals. | 6,686 press clippings and 1,417 issues of 23 Islamic periodicals |
+
+![The big room, by day: rows of cloth-bound volumes on steel shelving, a cabinet where periodicals show their covers, a trolley, a reading table under high windows, and crammed pigeonholes at the back.](asset/rooms/grande-salle/img/apercu-jour-large.webp)
 
 ## What it adds to a site
 
@@ -31,7 +38,7 @@ It has no settings, creates no table and stores nothing. Remove it, and the only
 
 In **Sites → your site → Pages**, open a page and add the block **IWAC Reading Room**. Choose the room; a heading and an introduction are optional. The picture, the counts and the two links come from the room itself.
 
-A room also has an address of its own, whether or not a page shows it:
+A room also has an address of its own, whether or not a page shows it. Here for the room in Togo; the big room's ends in `grande-salle`:
 
 | | |
 |---|---|
@@ -46,18 +53,21 @@ With [IWAC-SEO](https://github.com/fmadore/IWAC-SEO), these addresses lose their
 
 ## What is real, what is assumed
 
-The rule on every page of the room: **what is printed and legible is in the collection; fine hatching stands for what it does not have; handwriting comes from the record.** Blue marks what the collection holds, and nothing else is blue except what is printed on the documents themselves.
+The rule in every room: **what is printed and legible is in the collection; fine hatching stands for what it does not have; handwriting comes from the record.** Blue marks what the collection holds, and nothing else is blue except what is printed on the documents themselves.
 
 - **Real:** the clippings, the covers, the mastheads, and every title, date, page and signature.
-- **Assumed:** that *Togo-Presse* is bound by quarter, where a clipping sat on its page, the size of the smaller newspapers, and the stand that displays *Le Pacific*. The room says so itself, in its list.
+- **Assumed, in Togo:** that *Togo-Presse* is bound by quarter, where a clipping sat on its page, the size of the smaller newspapers, and the stand that displays *Le Pacific*.
+- **Assumed, in the big room:** the room itself, which titles are bound, where each one stands, and the details of its disorder.
+- Each room says all this itself, in its list.
 - **Not there:** no generated image, no imitated text. The furniture was modelled and its light computed.
+- **Not public:** about half of the big room's clippings have no public image. They keep their place, under a paler tab, and open on what the record says.
 - **AI-written summaries** come from the records and carry the same mark as on the collection's site.
 
-The room was drawn after photographs of a real library. It is not a portrait: it brings into one space what several photographs show. The module does not name the library, and holds none of the photographs.
+The room in Togo was drawn after photographs of a real library. It is not a portrait: it brings into one space what several photographs show. The big room borrows ways of keeping newspapers from photographs taken in several cities. The module names no library, and holds none of the photographs.
 
 ## Where the documents come from
 
-The reader's browser asks the collection for each image when a document is opened, and cleans the paper on the spot. The module itself holds only two contact sheets of thumbnails: what one sees of the covers and the loose newspapers from across the room.
+The reader's browser asks the collection for each image when a document is opened, and cleans the paper on the spot. For each room the module itself holds only two contact sheets of thumbnails: what one sees of the covers and the loose newspapers from a distance.
 
 So a file replaced in Omeka is replaced in the room, and a reader needs a connection to islam.zmo.de. Where the module runs on another Omeka, links lead to the collection's own site.
 
@@ -72,7 +82,7 @@ No cookie and no tracker. The browser keeps three things, on the reader's own ma
 ```bash
 npm ci                 # the build and the browser tests
 npm run build          # asset/dist/, which is not committed; without it the pages load asset/js as it is
-npm run serve          # the room and the block at http://127.0.0.1:8140, without Omeka
+npm run serve          # the rooms and the block at http://127.0.0.1:8140, without Omeka
 npm run verify         # everything a change to the engine must pass
 composer install       # PHPUnit, PHPStan and the coding standard
 ```

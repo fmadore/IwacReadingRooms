@@ -6,6 +6,7 @@ import { alea } from './formes.js';
 import { matiere } from './matieres.js';
 import { toile, texture, tirage } from './etiquettes.js';
 import { tracer, longueur } from './ecriture.js';
+import { MOIS_BREFS as MOIS, sansImage } from './modele.js';
 
 const LARGE = 1.16, LONG = 6.6; // largeur d'une languette, et longueur dessinée sur l'image, en centimètres
 export const PRIS = 1.2; // ce que le papier tient d'une languette, sauf mention contraire
@@ -15,7 +16,7 @@ const doux = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 const coder = (c) => Math.sqrt(Math.max(0, c) / 4.2); // l'inverse de ce que lit la matière
 
 const CL = 72, CH = 344; // une languette sur l'image, en pixels
-const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const PALE = [3.9, 2.55, 1.32]; // de combien pâlit le bleu d'un signet qui mène à une fiche : le même écart que dans la salle (tools/workshop)
 
 /** Ce qu'une main écrit sur un signet, ligne par ligne : le jour, le mois, et la page quand plusieurs coupures tombent le même jour. Rien pour un numéro complet : sa date est imprimée sur la une. */
 const noter = ({ date: d, nk, p }) => (d.m ? [...(d.j ? [String(d.j)] : []), MOIS[d.m - 1], ...(nk > 1 && p?.[0] ? [`p. ${p[0]}`] : [])] : []);
@@ -78,7 +79,7 @@ export function creerSignets(commun, regle, papier) {
     // ceux du même jour, serrés l'un sur l'autre, prennent le même pli : sinon ils se traversent
     const main = liste.map((c) => { const h = [1, 2, 3, 4, 5, 6, 7].map((k) => alea(Number((k === 2 || k === 3 ? (c.memeJour?.[0] ?? c) : c).id) * 1.37 + k * 17.3)); return { biais: (h[0] - 0.5) * (c.nk > 2 ? 0.15 : 0.07), tombe: 0.57 + 0.015 * h[1], tord: (h[2] - 0.5) * (c.nk > 1 ? 0.03 : 0.12), coupe: (h[3] - 0.5) * 0.46, large: 0.90 + 0.2 * h[4], ton: 0.86 + 0.3 * h[5], pali: h[6] * 0.35 }; });
     liste.forEach((c, i) => {
-      const col = i % 8, rang = Math.floor(i / 8) % rangs, m = main[i], t = [1 + 0.35 * m.pali, 1 + 0.12 * m.pali, 1 - 0.1 * m.pali].map((x) => coder(x * m.ton));
+      const col = i % 8, rang = Math.floor(i / 8) % rangs, m = main[i], pale = sansImage(c.n || c), t = [1 + 0.35 * m.pali, 1 + 0.12 * m.pali, 1 - 0.1 * m.pali].map((x, a) => coder(x * m.ton * (pale ? PALE[a] : 1)));
       for (let a = 0; a < NB; a++) { C.set(t, (i * NB + a) * 4); U[(i * NB + a) * 2] = (col + 0.04 + 0.92 * ((a % COLS) / NW)) / 8; }
       m.rang = rang; m.col = col;
       for (let a = 0; a < NL; a++) for (let b = 0; b < NW; b++) { const k = i * NB + a * COLS + b; I.push(k, k + COLS, k + COLS + 1, k, k + COLS + 1, k + 1); }

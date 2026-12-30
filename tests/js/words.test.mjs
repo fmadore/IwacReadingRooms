@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fr from '../../asset/js/textes/fr.js';
 import en from '../../asset/js/textes/en.js';
+import { numeroDans, resumer } from '../../asset/js/modele.js';
 import { openRoom, ROOMS } from './room.mjs';
 
 /** Every key, with its kind: « boutons.jour: string », « rangs(2): function ». A list counts its entries. */
@@ -23,8 +24,14 @@ for (const id of ROOMS) {
     for (const { words } of [french, english]) JSON.stringify(words, (k, v) => { assert.ok(v !== '' || /^\d+$/.test(k), k); return v; });
   });
   test(`${id}: a document has a summary in both languages, or the page says why not`, () => {
-    for (const { model, words } of [french, english]) for (const c of model.coupures) assert.ok(c.r || words.sansResume[c.f], c.f);
+    // A large room gives them title by title, once a clipping is open. One without a summary says so in general, or its own words say why.
+    if (french.definition.parties) for (const [lang, { model, json }] of [['fr', french], ['en', english]]) for (const t of model.titres) {
+      const part = json(`data/summaries.${lang}/${t.id}.json`), numbers = new Set(t.coupures.map((c) => numeroDans(c.f)));
+      for (const n of Object.keys(part)) assert.ok(numbers.has(n), `${t.id}, ${lang}: ${n} is not a clipping of the title`);
+      for (const c of t.coupures) resumer(c, part[numeroDans(c.f)]);
+    } else for (const { model, words } of [french, english]) for (const c of model.coupures) assert.ok(c.r || words.sansResume?.[c.f], c.f);
     // A summary that exists in French only says so: the page marks its language.
-    for (const c of english.model.coupures) assert.ok(!c.rl || c.rl === 'fr', c.f);
+    const other = new Map(french.model.coupures.map((c) => [c.f, c]));
+    for (const c of english.model.coupures) { assert.ok(!c.rl || c.rl === 'fr', c.f); assert.equal(Boolean(c.r), Boolean(other.get(c.f).r), `${c.f}: a summary in one language, and nothing about it in the other`); }
   });
 }

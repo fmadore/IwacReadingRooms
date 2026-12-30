@@ -1,116 +1,57 @@
-// Ce que la collection n'a pas. Un restaurateur comble une lacune de fines hachures verticales : de loin, l'image tient ;
-// de près, on voit où finit l'original. Ici de même : des colonnes, des titres, des photographies, et rien à lire.
-// rnd décide de la mise en page ; grain, du détail des traits. Ainsi une page a la même maquette en petit et en grand.
+// Ce que la collection n'a pas. Sur un plan, une zone hachurée est une zone dont on ne dit rien ; ici de même. D'une page de journal
+// on garde l'architecture, celle de son titre : ses colonnes, ses filets, la place des photographies. Le reste est en hachures, en biais,
+// fines et égales. Rien n'y ressemble à des mots, ni de près ni de loin : seul le vrai document se lit.
+// rnd décide de la mise en page, et d'elle seule : une page a la même maquette en petit et en grand.
 
 import { LIEU } from './lieu.js';
 
 export const encre = (a) => `rgba(34,30,27,${a})`;
-const toile = (l, h) => { const c = document.createElement('canvas'); c.width = l; c.height = h; return [c, c.getContext('2d')]; };
+/** La manière d'un journal, inventée, mais tenue d'une page à l'autre (LIEU.journaux) ; celle du premier, si le nom n'est pas connu. */
+export const styleDe = (nom) => LIEU.journaux[nom?.replaceAll('’', '\'')] || Object.values(LIEU.journaux)[0];
+
 let s = 7;
 const grain = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+const filet = (x, a, b, l, h) => { x.fillStyle = encre(0.36); x.fillRect(a, b, l, h); };
 
-/** La manière d'un journal, inventée, mais tenue d'une page à l'autre (LIEU.journaux) ; celle du premier, si le nom n'est pas connu. */
-export const styleDe = (nom) => LIEU.journaux[nom?.replace('’', '\'')] || Object.values(LIEU.journaux)[0];
-
-// ---------------------------------------------------------------- le texte courant
-
-const BL = 1100, BN = 64, bandes = new Map();
-/** Des lignes de mots illisibles, tracées une fois par interligne (en pixels) : de petits traits, dont certains montent ou descendent. */
-function bande(pas) {
-  let b = bandes.get(pas);
-  if (b) return b;
-  const [c, x] = toile(BL, BN * pas), k = pas / 1.2, e = Math.max(0.65, k * 0.105), p = Math.max(1.5, k * 0.235), oeil = k * 0.46;
-  s = 7 + pas; x.fillStyle = '#221e1b'; x.beginPath();
-  for (let i = 0; i < BN; i++) {
-    const y = i * pas + k * 0.9;
-    for (let a = 0; a < BL; a += k * 0.3) for (let j = 2 + Math.floor(grain() * grain() * 17); j > 0 && a < BL; j--, a += p) { const q = grain(), h = q < 0.15 ? oeil * 1.55 : oeil; x.rect(a, y - h, e, h + (q > 0.93 ? oeil * 0.45 : 0)); }
-  }
-  x.fill();
-  bandes.set(pas, c);
-  return c;
+/** Des hachures dans ce rectangle. ton : ce qu'elles noircissent du papier en moyenne, le même en petit et en grand ; sens : 1 monte vers la droite, −1 descend ; plein : la part du trait dans le pas, qu'il faut large pour noircir beaucoup. */
+export function hacher(x, r, k, ton, sens = 1, plein = 0.2) {
+  if (r.l < 2 || r.h < 2) return;
+  const p = Math.max(3, 0.15 * k), e = Math.max(0.7, p * plein), q = p * Math.SQRT2, X = (v) => (sens > 0 ? r.x + v : r.x + r.l - v);
+  x.strokeStyle = encre(Math.min(0.9, (ton * p) / e)); x.lineWidth = e; x.lineCap = 'butt'; x.beginPath();
+  for (let c = q * (0.3 + 0.4 * grain()); c < r.l + r.h; c += q * (0.95 + 0.1 * grain())) { const a = Math.max(0, c - r.h), b = Math.min(r.l, c); x.moveTo(X(a), r.y + c - a); x.lineTo(X(b), r.y + c - b); }
+  x.stroke();
 }
-/** Une colonne : alinéas, fins de paragraphe, et parfois un intertitre. */
-export function colonne(x, px, py, l, h, corps, ton, inter = 0) {
-  const pas = Math.max(3, Math.round(corps * 1.2)), n = Math.floor(h / pas), b = bande(pas), X = Math.round(px), Y = Math.round(py), L = Math.round(l), al = Math.round(corps);
-  if (n < 1 || L < 4) return;
-  const tranche = (a, i, w, k) => { for (let r = 0; r < k && w > 1; ) { const oy = Math.floor(grain() * (BN - 1)), q = Math.min(k - r, BN - oy, 12), ox = Math.floor(grain() * Math.max(1, BL - w)); x.drawImage(b, ox, oy * pas, Math.min(w, BL), q * pas, X + a, Y + (i + r) * pas, Math.min(w, BL), q * pas); r += q; } };
-  x.save(); x.globalAlpha = ton;
-  for (let i = 0; i < n; ) {
-    const k = Math.min(n - i, 3 + Math.floor(grain() * 9));
-    tranche(al, i, L - al, 1); tranche(0, i + 1, L, k - 2); if (k > 1) tranche(0, i + k - 1, Math.round(L * (0.25 + 0.6 * grain())), 1);
-    i += k;
-    if (n - i > 6 && grain() < inter * 0.4) { x.globalAlpha = 1; titre(x, X, Y + (i + 1.55) * pas, L, corps * 1.35, grain, { plein: 0.4 + 0.4 * grain(), ton: Math.min(0.8, ton * 1.25) }); x.globalAlpha = ton; i += 2; }
-  }
-  x.restore();
+/** La place d'un gros titre : une barre ou deux, presque pleines ; la dernière finit plus tôt. Rend ce qui reste dessous. */
+function titrer(x, r, k, rnd) {
+  const c = Math.min(1.5 * k, 0.34 * k + r.l * 0.055), n = r.l > 4.5 * k ? 2 : 1, d = n * c * 1.36 + 0.2 * k;
+  for (let i = 0; i < n; i++) hacher(x, { x: r.x, y: r.y + i * c * 1.36, l: r.l * (i === n - 1 ? 0.45 + 0.4 * rnd() : 0.92 + 0.08 * rnd()), h: c }, k, 0.72, 1, 0.82);
+  return { ...r, y: r.y + d, h: r.h - d };
 }
-export function colonnes(x, r, large, gouttiere, corps, ton, st = {}) {
-  if (r.h < corps * 2 || r.l < corps * 2) return;
-  const n = Math.max(1, Math.round((r.l + gouttiere) / (large + gouttiere))), l = (r.l - (n - 1) * gouttiere) / n;
-  for (let i = 0; i < n; i++) {
-    colonne(x, r.x + i * (l + gouttiere), r.y, l, r.h, corps, ton, st.inter);
-    if (i && st.filet) { x.fillStyle = encre(st.filet); x.fillRect(r.x + i * (l + gouttiere) - gouttiere / 2, r.y, Math.max(1, corps * 0.1), r.h - corps * 0.4); }
+/** Une photographie d'encre épaisse : des masses plus ou moins sombres, où l'on ne reconnaît rien. */
+function masses(x, r, k, rnd) {
+  hacher(x, r, k, 0.2, -1, 0.3);
+  for (let i = 0; i < 4; i++) {
+    x.save(); x.beginPath(); x.rect(r.x, r.y, r.l, r.h); x.clip(); x.beginPath();
+    x.ellipse(r.x + r.l * (0.1 + 0.8 * rnd()), r.y + r.h * (0.35 + 0.65 * rnd()), r.l * (0.14 + 0.24 * rnd()), r.h * (0.22 + 0.34 * rnd()), (rnd() - 0.5) * 0.8, 0, 6.3); x.clip();
+    hacher(x, r, k, 0.28 + 0.2 * rnd(), i % 2 ? 1 : -1, 0.5); x.restore();
   }
 }
-
-// ---------------------------------------------------------------- les titres et les photographies
-
-/** Une ligne de titre posée sur y : des mots en hachures, tracées à la main. plein : la part de la largeur qu'elle occupe. */
-export function titre(x, px, y, l, corps, rnd, { plein = 1, centre = false, haut = false, ton = 0.52 } = {}) {
-  const p = Math.max(1.6, corps * 0.1), e = p * 0.5, H = corps * (haut ? 0.68 : 0.5), mots = [];
-  let c = 0;
-  while (c < l * plein - corps * 0.55) { const w = Math.min(corps * (0.75 + 2.9 * rnd()), l * plein - c); mots.push([c, w]); c += w + corps * 0.32; }
-  const d = px + (centre ? (l - (c - corps * 0.32)) / 2 : 0);
-  x.fillStyle = encre(ton); x.beginPath();
-  for (const [m, w] of mots) for (let a = 0, i = 0; a < w - e; a += p * (0.72 + 0.56 * grain()), i++) {
-    const q = grain(), h = (haut ? H : !i && m === 0 ? corps * 0.7 : q < 0.2 ? corps * 0.74 : H) * (0.93 + 0.14 * grain()), b = y + (grain() - 0.5) * corps * 0.05 + (!haut && q > 0.92 ? corps * 0.2 : 0), g = e * (0.7 + 0.6 * grain()), f = (grain() - 0.4) * corps * 0.05, X = d + m + a;
-    x.moveTo(X + f, y - h); x.lineTo(X + f + g, y - h); x.lineTo(X + g, b); x.lineTo(X, b); x.closePath();
-  }
-  x.fill();
-}
-/** Une photographie : des lignes plus ou moins grasses, qui donnent ses ombres et ses clairs sans dire ce qu'elle montre. */
-export function photo(x, r, k, rnd, { legende = true, ton = 0.62 } = {}) {
-  const h = r.h - (legende ? 0.6 * k : 0), p = Math.max(2.2, 0.17 * k), n = Math.floor(r.l / p), m = Math.max(6, Math.round(h / Math.max(3, 0.4 * k)));
-  const O = Array.from({ length: 5 }, (_, i) => [rnd(), 0.3 + 0.6 * rnd(), 0.07 + 0.16 * rnd(), 0.12 + 0.24 * rnd(), i < 3 ? 0.34 + 0.3 * rnd() : -0.28]), sol = 0.12 + 0.2 * rnd(), cote = (rnd() - 0.5) * 0.3;
-  const gris = (u, v) => { let g = 0.26 + sol * v + cote * u; for (const [a, b, c, d, f] of O) g += f * Math.exp(-(((u - a) / c) ** 2) - ((v - b) / d) ** 2); return Math.max(0.12, Math.min(0.9, g)); };
-  x.fillStyle = encre(ton); x.beginPath();
-  for (let i = 0; i < n; i++) {
-    const X = r.x + (i + 0.5) * p, u = (i + 0.5) / n, W = Array.from({ length: m + 1 }, (_, j) => (gris(u, j / m) * p) / 2), Y = (j) => r.y + (h * j) / m;
-    x.moveTo(X - W[0], Y(0)); for (let j = 0; j <= m; j++) x.lineTo(X + W[j], Y(j)); for (let j = m; j >= 0; j--) x.lineTo(X - W[j], Y(j)); x.closePath();
-  }
-  x.fill();
-  if (legende) titre(x, r.x, r.y + r.h - 0.1 * k, r.l, 0.36 * k, rnd, { plein: 0.45 + 0.45 * rnd(), ton: 0.5 });
-}
-
-// ---------------------------------------------------------------- la mise en page
-
-function autreArticle(x, r0, k, large, g, rnd, st, ton) {
+/** La place d'un article : un filet, celle de son titre si la page est contrastée, celle d'une photographie s'il y a de quoi, puis ses colonnes ; la dernière finit plus haut. */
+function article(x, r0, k, large, g, rnd, st, ton, titres) {
+  const fin = Math.max(1, 0.035 * k);
   let r = r0;
-  const encadre = rnd() < st.cadre && r.l > 5 * k && r.h > 6 * k;
-  if (encadre) { // un encadré, parfois sur fond gris ; une annonce y laisse du blanc
-    const e = 0.4 * k, fond = rnd() < 0.4, annonce = !fond && rnd() < 0.45;
-    if (fond) { x.fillStyle = encre(0.06); x.fillRect(r.x, r.y, r.l, r.h); }
-    x.strokeStyle = encre(0.5); x.lineWidth = Math.max(1, 0.05 * k); x.strokeRect(r.x, r.y, r.l, r.h);
-    r = { x: r.x + e, y: r.y + e, l: r.l - 2 * e, h: r.h - 2 * e };
-    if (annonce) {
-      const c = Math.min(1.5 * k, r.l * 0.16), o = { haut: true, centre: true, ton: ton * 1.15 }; titre(x, r.x, r.y + r.h * 0.3, r.l, c, rnd, { ...o, plein: 0.75 }); titre(x, r.x, r.y + r.h * 0.3 + c * 1.15, r.l, c * 0.7, rnd, { ...o, plein: 0.55 });
-      titre(x, r.x, r.y + r.h - 0.9 * k, r.l, 0.5 * k, rnd, { ...o, haut: false, plein: 0.7 }); titre(x, r.x, r.y + r.h - 0.25 * k, r.l, 0.42 * k, rnd, { ...o, haut: false, plein: 0.5 }); return;
-    }
+  if (rnd() < st.cadre && r.l > 5 * k && r.h > 6 * k) { const e = 0.35 * k; x.strokeStyle = encre(0.36); x.lineWidth = fin; x.strokeRect(r.x, r.y, r.l, r.h); r = { x: r.x + e, y: r.y + e, l: r.l - 2 * e, h: r.h - 2 * e }; } else { filet(x, r.x, r.y, r.l, st.trait ? 3 * fin : fin); r = { ...r, y: r.y + 0.35 * k, h: r.h - 0.35 * k }; }
+  if (titres && r.h > 3.2 * k) r = titrer(x, r, k, rnd);
+  if (r.l > (titres ? 5.6 : 7) * k && r.h > (titres ? 6 : 8) * k && rnd() < (titres ? 0.75 : 0.55)) {
+    const h = Math.min(r.h * 0.5, r.l * 0.62);
+    x.strokeStyle = encre(0.36); x.lineWidth = fin; x.strokeRect(r.x, r.y, r.l, h); hacher(x, { x: r.x, y: r.y, l: r.l, h }, k, ton * 1.5, -1); if (titres) masses(x, { x: r.x, y: r.y, l: r.l, h }, k, rnd);
+    r = { ...r, y: r.y + h + 0.45 * k, h: r.h - h - 0.45 * k };
   }
-  const corps = k * Math.min(st.haut ? 1.35 : 1.55, 0.66 + (r.l / k) * 0.05) * (0.84 + rnd() * 0.36), n = r.l > 9 * k ? 1 + Math.floor(rnd() * 2) : 2 + (rnd() < 0.3 ? 1 : 0), o = { haut: st.haut, centre: st.centre, ton: ton * 1.1 };
-  let y = r.y + corps * 0.7;
-  if (st.trait) { x.fillStyle = encre(0.6); x.fillRect(r.x, r.y - 0.05 * k, r.l, Math.max(1, 0.1 * k)); y += 0.25 * k; }
-  if (rnd() < 0.4 && r.h > 5 * k) { titre(x, r.x, y - corps * 0.36, r.l, 0.44 * k, rnd, { ...o, plein: 0.3 + rnd() * 0.3 }); y += 0.55 * k; } // la rubrique, au-dessus du titre
-  for (let i = 0; i < n; i++) { titre(x, r.x, y, r.l, corps, rnd, { ...o, plein: i === n - 1 && n > 1 ? 0.4 + rnd() * 0.5 : 0.82 + 0.17 * rnd() }); y += corps * 0.95; }
-  y -= corps * 0.35;
-  let reste = { x: r.x, y, l: r.l, h: r.y + r.h - y };
-  const C = k * st.corps;
-  if (r.l > 7 * k && reste.h > 8 * k && rnd() < 0.55) {
-    const pl = r.l * (r.l > 9 * k && rnd() < 0.5 ? 0.5 : 1), ph = Math.min(reste.h * 0.5, pl * 0.66), moitie = pl < r.l, droite = moitie && rnd() < 0.4, w = moitie ? pl - g / 2 : pl;
-    photo(x, { x: droite ? r.x + pl + g / 2 : r.x, y, l: w, h: ph }, k, rnd, { ton: ton * 1.1 });
-    if (moitie) colonnes(x, { x: droite ? r.x : r.x + pl + g / 2, y, l: w, h: ph }, large, g, C, ton, st);
-    reste = { ...reste, y: y + ph + k * 0.4, h: reste.h - ph - k * 0.4 };
+  const n = Math.max(1, Math.round((r.l + g) / (large + g))), l = (r.l - (n - 1) * g) / n;
+  for (let i = 0; i < n; i++) {
+    hacher(x, { x: r.x + i * (l + g), y: r.y, l, h: r.h * (i === n - 1 ? 0.74 + 0.26 * rnd() : 1) }, k, ton);
+    if (i && st.filet) filet(x, r.x + i * (l + g) - g / 2, r.y, fin, r.h);
   }
-  colonnes(x, reste, large, g, C, ton, st);
 }
 /** Partage un rectangle en articles, sans jamais descendre sous une taille qui se voit. */
 function partager(r, k, rnd, sortie, g) {
@@ -124,26 +65,18 @@ function partager(r, k, rnd, sortie, g) {
     partager({ ...r, l: a - g / 2 }, k, rnd, sortie, g); partager({ ...r, x: r.x + a + g / 2, l: r.l - a - g / 2 }, k, rnd, sortie, g);
   } else sortie.push(r);
 }
-/** L'article qui ouvre une première page : un grand titre sur toute sa largeur, une photographie, des colonnes. */
-function ouvrir(x, r, k, large, g, rnd, st, ton) {
-  const corps = k * (1.9 + 0.5 * rnd()), o = { haut: true, centre: st.centre, ton: ton * 1.15 };
-  let y = r.y + corps * 0.75;
-  for (const plein of [0.96, 0.5 + 0.4 * rnd()]) { titre(x, r.x, y, r.l, corps, rnd, { ...o, plein }); y += corps * 0.95; }
-  y -= corps * 0.3;
-  const ph = Math.min((r.y + r.h - y) * 0.62, r.l * (0.5 + 0.12 * rnd()));
-  photo(x, { x: r.x, y, l: r.l, h: ph }, k, rnd, { ton: ton * 1.15 }); y += ph + 0.4 * k;
-  colonnes(x, { x: r.x, y, l: r.l, h: r.y + r.h - y }, large, g, k * st.corps, ton, st);
-}
-/** Comble une page autour de ce qui est vrai. z : la page sous l'en-tête ; vrai : le rectangle à laisser, s'il y en a un ; vrais : plusieurs, posés sur les colonnes ; jeu : le blanc autour ; une : c'est une première page. */
-export function combler(x, z, k, rnd, nom, { vrai = null, vrais = null, jeu = 1, ton = 0.5, une = false } = {}) {
+
+/** Comble une page autour de ce qui est vrai. z : la page sous l'en-tête ; vrai : le rectangle à laisser, s'il y en a un ; vrais : plusieurs, posés sur les colonnes ; jeu : le blanc autour ; une : c'est une première page ; titres : la place des titres et des photographies y est noire, comme sur les journaux que l'on voit dans la salle. */
+export function combler(x, z, k, rnd, nom, { vrai = null, vrais = null, jeu = 1, ton = 0.12, une = false, titres = false } = {}) {
   const st = styleDe(nom), g = (st.gouttiere || 0.6) * k, large = (z.l + g) / st.n - g, blocs = [], mettre = (r) => partager(r, k, rnd, blocs, g);
   if (vrais?.length) {
     // ce qui reste libre dans chaque colonne ; les voisines qui ont le même vide ne font qu'un
     const pas = large + g, libres = Array.from({ length: st.n }, (_, i) => vrais.filter((v) => v.x < z.x + i * pas + large * 0.7 && v.x + v.l > z.x + i * pas + large * 0.3).reduce((L, v) => L.flatMap(([a, b]) => [[a, Math.min(b, v.y - jeu * k)], [Math.max(a, v.y + v.h + jeu * k), b]].filter(([p, q]) => q - p > 2.4 * k)), [[z.y, z.y + z.h]]));
     for (let i = 0, j; i < st.n; i = j) { for (j = i + 1; j < st.n && String(libres[j]) === String(libres[i]);) j++; for (const [a, b] of libres[i]) mettre({ x: z.x + i * pas, y: a, l: (j - i) * pas - g, h: b - a }); }
   } else if (!vrai && une) {
-    const c = Math.max(2, Math.round(st.n * 0.6)), l = c * (large + g) - g, h = z.h * (0.5 + 0.08 * rnd()), d = rnd() < 0.6, xo = d ? z.x : z.x + z.l - l; s = 5 + Math.floor(rnd() * 1e6);
-    ouvrir(x, { x: xo, y: z.y, l, h: h - 0.4 * k }, k, large, g, rnd, st, ton);
+    // un article ouvre la première page, sur plus de la moitié de sa largeur
+    const c = Math.max(2, Math.round(st.n * 0.6)), l = c * (large + g) - g, h = z.h * (0.5 + 0.08 * rnd()), d = rnd() < 0.6;
+    blocs.push({ x: d ? z.x : z.x + z.l - l, y: z.y, l, h: h - 0.4 * k });
     mettre({ x: d ? z.x + l + g : z.x, y: z.y, l: z.l - l - g, h: h - 0.4 * k }); mettre({ ...z, y: z.y + h + 0.4 * k, h: z.h - h - 0.4 * k });
   } else if (!vrai) mettre(z);
   else {
@@ -152,5 +85,5 @@ export function combler(x, z, k, rnd, nom, { vrai = null, vrais = null, jeu = 1,
     mettre({ x: vrai.x, y: z.y, l: vrai.l, h: vrai.y - z.y - e }); mettre({ x: vrai.x, y: ye, l: vrai.l, h: z.y + z.h - ye });
   }
   s = 11 + Math.floor(rnd() * 1e6);
-  for (const b of blocs) autreArticle(x, b, k, large, g, rnd, st, ton);
+  for (const b of blocs) article(x, b, k, large, g, rnd, st, ton, titres);
 }

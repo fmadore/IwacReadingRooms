@@ -36,7 +36,7 @@ export const squelette = (T, M) => `
     <div class="cartel" id="cartel">
       <h2 id="cartel-titre" tabindex="-1"></h2>
       <p id="cartel-texte"></p>
-      <p id="cartel-note" hidden>${T.premiereCoupure}</p>
+      <p id="cartel-note" hidden></p>
       <p id="cartel-geste"></p>
       <p class="actes"><button type="button" id="lire"></button> <button type="button" id="decote-cartel" data-decote hidden></button> <button type="button" id="ordre" data-table="ordre" hidden></button> <button type="button" id="suite" data-suite hidden></button> <a class="lien" id="cartel-lien"${reglages.embedded ? ' target="_blank" rel="noopener"' : ''} hidden></a></p>
     </div>

@@ -17,6 +17,9 @@ type V = [f32; 3];
 #[inline(always)] fn norm(a: V) -> V { mul(a, 1.0 / mx(dot(a, a), 1e-20).sqrt()) }
 fn lum(a: V) -> f32 { a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11 }
 
+const PEU: usize = 8; // jusque-là, chaque source reçoit autant de rayons
+const TROP: usize = 96;
+
 struct Hasard(u64);
 impl Hasard {
     #[inline(always)] fn f(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; ((self.0 >> 40) as f32) * (1.0 / 16777216.0) }
@@ -99,9 +102,17 @@ impl Monde {
         let k = c * cs * s.aire / (std::f32::consts::PI * mx(d2, 30.0)); let part = self.passe(add(p, mul(n, 0.06)), d, r - 0.2);
         (mul(self.emet(s, d), k * part), d)
     }
+    /// Ce que donnerait une source si rien ne la cachait, à peu près. Jamais zéro quand elle peut éclairer : on s'en sert pour choisir où regarder.
+    #[inline(always)] fn attendu(&self, s: &Source, p: V, n: V) -> f32 {
+        let v = sub(add(s.o, mul(add(s.u, s.v), 0.5)), p); let d2 = dot(v, v); let r = mx(d2.sqrt(), 1.0); let demi = 0.5 * (dot(s.u, s.u) + dot(s.v, s.v)).sqrt() / r;
+        let (c, cs) = (dot(n, v) / r + demi, -dot(s.n, v) / r + demi); if c <= 0.0 || cs <= 0.0 { return 0.0; } lum(s.l) * mn(c, 1.0) * mn(cs, 1.0) * s.aire / (d2 + s.aire * 0.25 + 30.0)
+    }
     fn direct(&self, p: V, n: V, h: &mut Hasard) -> V {
         let m = self.s.len(); let mut l = [0.0; 3];
-        if m > 0 { let i = ((h.f() * m as f32) as usize).min(m - 1); l = mul(self.recu(&self.s[i], p, n, h.f(), h.f()).0, m as f32); }
+        if m > PEU { // une seule source par rebond, tirée au sort selon ce qu'on en attend
+            let mut w = [0f32; TROP]; let mut t = 0f32; for (i, s) in self.s.iter().enumerate() { t += self.attendu(s, p, n); w[i] = t; }
+            if t > 0.0 { let q = h.f() * t; let i = w[..m].iter().position(|&x| q < x).unwrap_or(m - 1); let part = w[i] - if i > 0 { w[i - 1] } else { 0.0 }; if part > 0.0 { l = mul(self.recu(&self.s[i], p, n, h.f(), h.f()).0, t / part); } }
+        } else if m > 0 { let i = ((h.f() * m as f32) as usize).min(m - 1); l = mul(self.recu(&self.s[i], p, n, h.f(), h.f()).0, m as f32); }
         let c = dot(n, self.soleil);
         if c > 0.0 && self.lsol[0] > 0.0 { let q = &self.porte; let t = (q[0] - p[0]) / self.soleil[0]; let (y, z) = (p[1] + self.soleil[1] * t, p[2] + self.soleil[2] * t); if t > 0.0 && y > q[1] && y < q[2] && z > q[3] && z < q[4] { let o = self.passe(add(p, mul(n, 0.06)), self.soleil, 900.0); l = add(l, mul(self.lsol, c * o)); } }
         l
@@ -144,7 +155,7 @@ fn main() {
     let mut b: Vec<(V, V, V, u32)> = f.iter().enumerate().map(|(i, q)| { let (x, y, z) = (v[q[0] as usize], v[q[1] as usize], v[q[2] as usize]); let (mut lo, mut hi) = ([0f32; 3], [0f32; 3]); for k in 0..3 { lo[k] = mn(x[k], mn(y[k], z[k])); hi[k] = mx(x[k], mx(y[k], z[k])); } (lo, hi, mul(add(lo, hi), 0.5), i as u32) }).collect();
     let mut n = vec![Noeud { lo: [0.0; 3], hi: [0.0; 3], a: 0, n: 0 }]; batir(&mut b, 0, &mut n, 0);
     let t: Vec<Tri> = b.iter().map(|q| { let g = f[q.3 as usize]; let x = v[g[0] as usize]; Tri { a: x, e1: sub(v[g[1] as usize], x), e2: sub(v[g[2] as usize], x), id: q.3 } }).collect();
-    let m = Monde { t, n, alb, genre, s, soleil, lsol, porte }; eprintln!("{} triangles, {} nœuds, {:.1} s", nf, m.n.len(), t0.elapsed().as_secs_f32());
+    assert!(s.len() <= TROP, "trop de sources"); let m = Monde { t, n, alb, genre, s, soleil, lsol, porte }; eprintln!("{} triangles, {} nœuds, {:.1} s", nf, m.n.len(), t0.elapsed().as_secs_f32());
     if a[1] == "voir" {
         let r = tous(nf, 512, |i| {
             let q = f[i]; let (x, y, z) = (v[q[0] as usize], v[q[1] as usize], v[q[2] as usize]); let g = norm(cross(sub(y, x), sub(z, x))); let c = mul(add(add(x, y), z), 1.0 / 3.0);
@@ -164,7 +175,9 @@ fn main() {
     let spp: usize = a[3].parse().unwrap(); let c = (spp as f32).sqrt().ceil() as usize; let cd = ((spp as f32 / 3.0).sqrt().ceil() as usize).max(4);
     let r = tous(np, 64, |i| {
         let (p, n) = pts[i]; let mut h = Hasard(0x9E3779B97F4A7C15u64.wrapping_mul(i as u64 + 77) ^ 0x51ED27F); for _ in 0..3 { h.f(); } let (mut e, mut w, mut cache) = ([0f32; 3], [0f32; 3], 0f32);
-        for s in &m.s { let k = 1.0 / (cd * cd) as f32; for x in 0..cd * cd { let (l, d) = m.recu(s, p, n, ((x % cd) as f32 + h.f()) / cd as f32, ((x / cd) as f32 + h.f()) / cd as f32); let l = mul(l, k); e = add(e, l); let c = mx(dot(n, d), 0.05); w = add(w, mul(d, lum(l) / c)); } }
+        let mut parts = [cd; TROP]; // rayons par source : le carré de ce nombre
+        if m.s.len() > PEU { let a: Vec<f32> = m.s.iter().map(|s| m.attendu(s, p, n)).collect(); let t: f32 = a.iter().sum(); for (i, x) in a.iter().enumerate() { parts[i] = if *x > 0.0 { ((4 * cd * cd) as f32 * x / t).sqrt().ceil() as usize } else { 0 }; } }
+        for (i, s) in m.s.iter().enumerate() { let cd = parts[i]; if cd == 0 { continue; } let k = 1.0 / (cd * cd) as f32; for x in 0..cd * cd { let (l, d) = m.recu(s, p, n, ((x % cd) as f32 + h.f()) / cd as f32, ((x / cd) as f32 + h.f()) / cd as f32); let l = mul(l, k); e = add(e, l); let c = mx(dot(n, d), 0.05); w = add(w, mul(d, lum(l) / c)); } }
         let k = 1.0 / (c * c) as f32; let o = add(p, mul(n, 0.06));
         for x in 0..c * c { let d = cosinus(n, ((x % c) as f32 + h.f()) / c as f32, ((x / c) as f32 + h.f()) / c as f32); let l = mul(m.vient(o, d, &mut h, &mut cache), k); e = add(e, l); let c = mx(dot(n, d), 0.05); w = add(w, mul(d, lum(l) / c)); }
         [e[0], e[1], e[2], w[0], w[1], w[2], cache * k]

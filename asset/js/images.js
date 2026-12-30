@@ -1,11 +1,19 @@
 // Les coupures et les unes, telles que la collection les garde. Le module n'en contient aucune : il les demande à Omeka, puis les met au net ici.
-// Deux tailles : « large », tout de suite ; puis, pour ce qui se lit de près, une image deux fois plus fine du service IIIF.
+// Deux tailles : « large », tout de suite ; puis, pour ce qui se lit de près, une image deux fois plus fine du service IIIF, quand on sait où la demander.
+// Une troisième, « medium », toute petite, pour les listes d'une grande salle : des dizaines de couvertures d'un coup.
 // Une page autonome (réglage images : « copies ») a déjà ses images nettes, dans le dossier de la salle.
 
 import { reglages, adresse, recevoir } from './adresses.js';
 
-let sources = { clippings: {}, covers: {} }; // sources.json : où Omeka garde chaque image, et ce qu'il faut en faire
-export const declarerSources = (s) => { sources = s; };
+let sources = { clippings: {}, covers: {} }, apporter = null; // sources.json : où Omeka garde chaque image, et ce qu'il faut en faire
+/** parTitre : dans une grande salle, ce qui va chercher les sources du titre dont on demande une image (parties.js). */
+export const declarerSources = (s, parTitre = null) => { sources = s; apporter = parTitre; };
+
+/** L'identifiant du document dont c'est une image ; rien pour un fichier de la salle. */
+export const documentDe = (f) => { const [, une, coupure] = /^(?:unes\/(.+)|coupures\/(.+)-\d+)$/.exec(f) || []; return une || coupure; };
+const tenus = reglages.held && new Set(reglages.held);
+/** Cette page n'a-t-elle pas emporté cette image ? */
+export const absente = (f) => !!tenus && !!documentDe(f) && !tenus.has(documentDe(f));
 
 /** « coupures/<identifiant>-<morceau> » ou « unes/<identifiant> » : ce qu'en dit sources.json ; rien pour un fichier de la salle. */
 function origine(f) {
@@ -15,9 +23,13 @@ function origine(f) {
   return m ? sources.clippings[m[1]]?.[m[2]] || null : null;
 }
 /** Cette image existe-t-elle en plus fin ? */
-export const aPlusFin = (f) => !!origine(f);
-/** L'adresse de l'image, sans la mettre au net : pour un navigateur qui ne laisse pas lire une image. Vide pour une couverture, dont le cachet doit rester estompé. */
-export const telleQuelle = (f) => (f.startsWith('unes/') ? '' : origine(f) ? `${reglages.files}large/${origine(f).h}.jpg` : adresse(`${f}.webp`));
+export const aPlusFin = (f) => !!origine(f)?.m;
+/** L'adresse de l'image, sans la mettre au net : pour un navigateur qui ne laisse pas lire une image. Vide pour une couverture qui a une recette : son cachet doit rester estompé. */
+export function telleQuelle(f) {
+  const o = origine(f);
+  if (f.startsWith('unes/') && !o?.telle) return '';
+  return o ? `${reglages.files}large/${o.h}.jpg` : reglages.images === 'omeka' ? '' : adresse(`${f}.webp`);
+}
 
 // ---------------------------------------------------------------- les ouvriers
 
@@ -47,12 +59,15 @@ const mettreAuNet = (fine, ...image) => new Promise((rendre, refuser) => { file.
 
 // ---------------------------------------------------------------- demander une image
 
-/** Reçoit une image, prête à dessiner. fine : la plus détaillée. retourne : tête en bas, pour la carte graphique. */
-export async function lireImage(f, { fine = false, retourne = false, compter } = {}) {
-  const o = origine(f), options = { imageOrientation: retourne ? 'flipY' : 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+/** Reçoit une image, prête à dessiner. fine : la plus détaillée ; petite : une vignette. retourne : tête en bas, pour la carte graphique. */
+export async function lireImage(f, { fine = false, petite = false, retourne = false, compter } = {}) {
+  const options = { imageOrientation: retourne ? 'flipY' : 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  if (absente(f)) throw new Error(`Image restée dans la collection : ${f}`);
+  let o = origine(f);
+  if (!o && apporter && documentDe(f)) { await apporter(f); o = origine(f); if (!o) throw new Error(`Image sans adresse : ${f}`); }
   if (!o) return createImageBitmap(await recevoir(adresse(/\.\w+$/.test(f) ? f : `${f}.webp`), compter), options);
   // « !l,h » : au plus cette taille. Demander une largeur fixe échoue (400) quand l'original est plus étroit.
-  const iiif = `${reglages.iiif}${o.m}/full/!1600,1600/0/default.jpg`, large = `${reglages.files}large/${o.h}.jpg`;
-  const blob = await recevoir(fine ? iiif : large).catch((e) => { if (fine) throw e; return recevoir(iiif); });
-  return mettreAuNet(fine, blob, o, retourne);
+  const iiif = `${reglages.iiif}${o.m}/full/!1600,1600/0/default.jpg`, large = `${reglages.files}${petite ? 'medium' : 'large'}/${o.h}.jpg`;
+  const blob = await recevoir(fine ? iiif : large).catch((e) => { if (fine || !o.m) throw e; return recevoir(iiif); });
+  return o.telle ? createImageBitmap(blob, options) : mettreAuNet(fine, blob, o, retourne);
 }

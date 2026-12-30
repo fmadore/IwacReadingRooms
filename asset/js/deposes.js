@@ -1,13 +1,14 @@
 // Ce que l'on a mis de côté, tel qu'on le voit sur la table. Un journal ou un numéro y est lui-même : il a quitté sa place dans la salle.
-// Un volume relié, non : il retourne à la sienne, et l'on garde une copie de la coupure sur une feuille volante.
+// Un volume relié, non : il retourne à la sienne, et l'on garde une copie de la coupure sur une feuille volante ; ou sa fiche, si son image n'est pas publique.
 // etalage.js dit où chacun se pose ; ce fichier les fabrique, les déplace et les affine. Repère du poste de lecture, comme dans table.js.
 
 import * as T from '../lib/three-0.187.0.min.js';
 import { LIEU } from './lieu.js';
-import { morceau, uneDe } from './modele.js';
+import { morceau, uneDe, sansImage, emblemeDe, mesurer } from './modele.js';
 import { alea } from './formes.js';
 import { toile, texture } from './etiquettes.js';
-import { pageEnVrac, placeCoupure, feuilleDe, feuilleCopiee } from './figurees.js';
+import { pageEnVrac, placeCoupure, feuilleDe, feuilleCopiee, FICHE, ficheCarton, placeFiche, pageEtFiche } from './figurees.js';
+import { surFeuille } from './table.js';
 import { attendreImage } from './matieres.js';
 import { vraie } from './vrais.js';
 import { lireImage, aPlusFin } from './images.js';
@@ -18,7 +19,8 @@ const LOIN = 20, PRES = 40, NETS = 3; // points par centimètre : posé, et rega
 export const COUCHES = { temoin: 1, autres: 2 };
 const doux = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
-export function creerDeposes(table, { demander = () => {} } = {}) {
+/** refaire : appelée quand une image arrive d'une autre forme que prévu ; la feuille qui la portait est à refaire. */
+export function creerDeposes(table, { demander = () => {}, refaire = () => {} } = {}) {
   const groupe = new T.Group(), objets = new Map(), JOURNAL = LIEU.format; // objets : clé → ce qui représente ce document
   table.groupe.add(groupe);
   let affines = []; // les derniers que l'on a regardés de près
@@ -31,27 +33,33 @@ export function creerDeposes(table, { demander = () => {} } = {}) {
   };
   function habiller(p, carte) { const u = p.dessus.material.uniforms.uCarte; if (u.value !== carte) { u.value = carte; demander(); } }
 
-  /** Un numéro entier : sa vraie une. La petite est déjà dans la salle ; la nette arrive, puis la fine si on la regarde de près. */
+  /** Un numéro entier : sa vraie une. La petite est déjà dans la salle ; la nette arrive, puis la fine si on la regarde de près. Si elle n'est pas publique, il garde la feuille composée que table.js lui a faite. */
   function numero(n) {
-    const p = table.fascicule(n, groupe), petite = p.dessus.material.uniforms.uCarte.value, une = attendreImage({ repete: false }), f = uneDe(n);
-    const poser = (i) => { if (p.jete) { i.close?.(); return; } const avant = une.image; une.image = i; une.needsUpdate = true; avant?.close?.(); if (p.dessus.material.uniforms.uCarte.value === petite) { petite.dispose(); habiller(p, une); } demander(); };
+    const p = table.fascicule(n, groupe), petite = p.dessus.material.uniforms.uCarte.value, une = attendreImage({ repete: false }), f = uneDe(n), sans = sansImage(n);
+    const poser = (i) => { if (p.jete) { i.close?.(); return; } const avant = une.image; une.image = surFeuille(i, n.titre.l, n.h); une.needsUpdate = true; avant?.close?.(); if (p.dessus.material.uniforms.uCarte.value === petite) { petite.dispose(); habiller(p, une); } demander(); };
     let nette = null, fine = null;
     const demanderNette = () => (nette ||= lireImage(f, { retourne: true }).then(poser).catch(() => { nette = null; }));
-    demanderNette();
+    if (!sans) demanderNette();
     return Object.assign(p, {
-      l: n.titre.l, h: n.titre.h, e: n.titre.glace ? n.p * 0.0094 : 0.3, coupure: null, bas: 0, haut: 1.4,
-      affiner() { demanderNette(); if (!fine && aPlusFin(f)) fine = nette.then(() => lireImage(f, { fine: true, retourne: true })).then(poser).catch(() => { fine = null; }); },
+      l: n.titre.l, h: n.h, e: n.titre.glace ? (n.p || 32) * 0.0094 : 0.3, coupure: null, bas: 0, haut: 1.4,
+      affiner() { if (sans) return; demanderNette(); if (!fine && aPlusFin(f)) fine = nette.then(() => lireImage(f, { fine: true, retourne: true })).then(poser).catch(() => { fine = null; }); },
       emousser() {}, liberer() { une.dispose(); une.image?.close?.(); },
     });
   }
-  /** Une coupure : le journal plié à sa page, ou la feuille où l'on a recopié celle d'un volume. */
+  /** Une coupure : le journal plié à sa page, ou la feuille où l'on a recopié celle d'un volume. Sans image publique : le même journal, sa fiche dessus ; ou la fiche seule. */
   function coupure(c, copie) {
-    const F = copie ? feuilleDe(c) : { l: JOURNAL.l, h: JOURNAL.h, coupure: placeCoupure(c) }, vue = morceau(c, 1), dessin = copie ? feuilleCopiee : pageEnVrac;
+    const sans = sansImage(c), F = !copie ? { l: JOURNAL.l, h: JOURNAL.h, coupure: sans ? placeFiche(c, JOURNAL.l, JOURNAL.h) : placeCoupure(c) } : sans ? { ...FICHE, coupure: { x: 0, y: 0, ...FICHE } } : feuilleDe(c);
+    const vue = !sans ? morceau(c, 1) : copie ? null : emblemeDe(c.j)?.f, dessin = !sans ? (copie ? feuilleCopiee : pageEnVrac) : copie ? ficheCarton : pageEtFiche;
     const [t, x] = toile(Math.round(F.l * LOIN), Math.round(F.h * LOIN));
     x.fillStyle = copie ? '#e8e5dc' : '#d9d0ba'; x.fillRect(0, 0, t.width, t.height);
-    const p = table.fascicule({ id: c.id, p: 8, titre: { l: F.l, h: F.h }, toile: [t, x], feuille: copie, signet: copie ? null : signetDe(c, F.coupure) }, groupe), loin = p.dessus.material.uniforms.uCarte.value;
+    const p = table.fascicule({ id: c.id, p: 8, titre: { l: F.l, h: F.h }, toile: [t, x], feuille: copie, raide: copie && sans, signet: copie ? null : signetDe(c, F.coupure) }, groupe), loin = p.dessus.material.uniforms.uCarte.value;
     let pres = null;
-    const peindre = () => { if (p.jete) return; dessin(x, t.width, t.height, c, vraie(vue, peindre), null, vue); loin.needsUpdate = true; demander(); };
+    const peindre = () => {
+      if (p.jete) return;
+      const i = vraie(vue, peindre);
+      if (i && !sans && mesurer(c, 1, i.width, i.height)) { jeter(p); refaire(); return; }
+      dessin(x, t.width, t.height, c, i, null, vue); loin.needsUpdate = true; demander();
+    };
     return Object.assign(p, {
       l: F.l, h: F.h, e: copie ? 0.02 : 0.3, coupure: F.coupure, bas: copie ? 0 : 3.4, haut: 0, peindre,
       affiner() {
@@ -144,7 +152,7 @@ export function creerDeposes(table, { demander = () => {} } = {}) {
     seul(cle) {
       const p = objets.get(cle); if (!p?.la) return null;
       const { x, z, y } = p.vers, q = p.coupure;
-      return { points: coins([x - p.l / 2 - 0.6, x + p.l / 2 + 0.6, z - p.h / 2 - 0.6, z + p.h / 2 + 0.6, y + p.e]), numero: !q, bornes: [x - p.l / 2, x + p.l / 2, z - p.h / 2, z + p.h / 2],
+      return { points: coins([x - p.l / 2 - 0.6, x + p.l / 2 + 0.6, z - p.h / 2 - 0.6, z + p.h / 2 + 0.6, y + p.e]), numero: !q, fiche: !!q && sansImage(p.d.objet), bornes: [x - p.l / 2, x + p.l / 2, z - p.h / 2, z + p.h / 2],
         lieu: q ? { x: x - p.l / 2 + q.x + q.l / 2, z: z - p.h / 2 + q.y, l: q.l, y: y + p.e } : { x, z: z - p.h / 2, l: p.l, y: y + p.e } };
     },
     /** Des boîtes à toucher : une par document étalé, ou une pour toute la pile. */

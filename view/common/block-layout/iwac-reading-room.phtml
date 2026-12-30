@@ -34,9 +34,9 @@ $address = $page->url($this, $site, $room);
             <p class="iwac-reading-room__place"><?php echo $this->escapeHtml($room->place($lang)); ?></p>
             <p class="iwac-reading-room__teaser"><?php echo $this->escapeHtml($room->teaser($lang)); ?></p>
             <p class="iwac-reading-room__summary"><?php echo $this->escapeHtml(sprintf(
-                $this->translate('A blue slip or tab marks what is in the collection: %1$d press clippings and %2$d complete issues.'),
-                $room->clippings,
-                $room->issues
+                $this->translate('A blue slip or tab marks what is in the collection: %1$s press clippings and %2$s complete issues.'),
+                $page->count($this, $room->clippings),
+                $page->count($this, $room->issues)
             )); ?></p>
             <p class="iwac-reading-room__ways">
                 <a class="iwac-reading-room__enter" href="<?php echo $this->escapeHtmlAttr($address); ?>"><?php echo $this->escapeHtml($this->translate('Enter the room')); ?></a>

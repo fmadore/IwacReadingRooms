@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as M from '../../asset/js/modele.js';
+import { LIEU, ouvrirLieu } from '../../asset/js/lieu.js';
 import { pageDuJour } from '../../asset/js/miseenpage.js';
 import { openRoom, ROOMS } from './room.mjs';
 
@@ -13,6 +14,12 @@ test('dates: a day, a month alone, a quarter', () => {
   assert.equal(M.dateLongue(M.lireDate('2016-11/2017-01')), 'novembre 2016 à janvier 2017');
 });
 
+test('French punctuation gets its space, even where a record forgot it', () => {
+  assert.equal(M.espacer('Manipulé ou manipulateur?'), 'Manipulé ou manipulateur\u00a0?');
+  assert.equal(M.espacer('Demain, le Ramadan ! Vraiment ?!'), 'Demain, le Ramadan\u00a0! Vraiment\u00a0?!');
+  assert.equal(M.espacer('« Qui sommes-nous?» n° 12'), '«\u00a0Qui sommes-nous\u00a0?» n°\u00a012');
+  assert.equal(M.espacer('https://exemple.org/?page=2'), 'https://exemple.org/?page=2');
+});
 test('years, as labels write them', () => {
   assert.deepEqual(M.deplierAnnees('1963/70/2000/01'), [1963, 1970, 2000, 2001]);
   assert.equal(M.plierAnnees([1963, 1970, 2000, 2001]), '1963/70/2000/01');
@@ -40,20 +47,24 @@ for (const id of ROOMS) {
     for (const p of model.periodiques) {
       let n = p.numeros[0], count = 0;
       assert.equal(n.avant, null);
-      for (; n; n = n.apres) { count++; if (n.apres) assert.ok(n.date.t < n.apres.date.t, n.f); }
+      // Two issues of one date follow their numbers.
+      for (; n; n = n.apres) { count++; const next = n.apres; if (next) assert.ok(n.date.t < next.date.t || (n.date.t === next.date.t && !(parseInt(n.n, 10) > parseInt(next.n, 10))), n.f); }
       assert.equal(count, p.numeros.length, p.nom);
     }
-    assert.equal(new Set(model.numeros.map((n) => n.u)).size, model.numeros.length, 'each cover has its own place on the sheet');
-    assert.ok(model.numeros.length <= definition.planche.colonnes * definition.planche.rangs);
+    const places = model.numeros.map((n) => n.u).filter((u) => u >= 0);
+    assert.equal(new Set(places).size, places.length, 'each cover has its own place on the sheet');
+    assert.ok(places.every((u) => u < definition.planche.colonnes * definition.planche.rangs));
   });
 
   test(`${id}: on a page of a bound volume, clippings neither overlap nor run off`, () => {
-    const PAGE = definition.page;
+    ouvrirLieu(definition); // the last room opened is another one
+    const PAGE = LIEU.page;
     for (const c of model.coupures.filter((c) => c.volume)) {
       const openings = M.ouvertures(c);
       assert.equal(openings.flatMap((o) => o.m).length, c.m.length, `${c.f}: every piece is on a page`);
-      for (const [k] of openings.flatMap((o) => o.m)) {
-        const page = M.pageDe(c, k), placed = pageDuJour(c, page);
+      // Without a page number, each image of a clipping has a page of its own.
+      for (const [o, k] of openings.flatMap((view, o) => view.m.map(([k]) => [o, k]))) {
+        const page = M.pageDe(c, k), placed = pageDuJour(c, page, o);
         assert.ok(placed.some((q) => q.c === c && q.k === k), `${c.f}-${k} is on its page`);
         // Whichever clipping of the page one comes from, the page is the same.
         for (const other of c.memeJour) if (page && other.m.some(([z]) => M.pageDe(other, z) === page)) assert.equal(pageDuJour(other, page), placed);
