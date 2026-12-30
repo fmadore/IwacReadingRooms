@@ -211,7 +211,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     // de près, deux pages ne se voient pas de plus loin qu'une seule
     const r = reculer(aLaTable(numero ? table.pointsNumero(e.objet) : v ? table.pointsPage(v) : table.pointsJournal(e.suite && !e.pres, cote)), V(0, -0.93, -0.37), 34, [0.03, 0.03, 0.04, 0.05], q);
     if (!e.pres) { retenir(loupe); loupe = null; return r; }
-    const quoi = `${e.objet.f}/${e.suite || 0}`, [vue, l_] = approcher(lue(quoi), r, q, quoi, numero ? { x: 0, z: -h / 2 } : pose.lieu(e.suite), [-l / 2, l / 2, -h / 2, h / 2]);
+    const quoi = `${e.objet.f}/${e.suite || 0}`, [vue, l_] = approcher(lue(quoi), r, q, quoi, numero ? { x: 0, z: -h / 2, l } : pose.lieu(e.suite), [-l / 2, l / 2, -h / 2, h / 2]);
     loupe = l_; return vue;
   }
   /** Ce que l'on a mis de côté : tout, ou un document de près, à la même échelle que si on l'avait en main. */

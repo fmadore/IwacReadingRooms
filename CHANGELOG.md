@@ -2,6 +2,12 @@
 
 All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning](https://semver.org/); dates are ISO 8601.
 
+## Unreleased
+
+### Fixed
+
+- **A complete issue can be read up close.** In 0.1.0, a click on the front page of an issue of *Le Rendez-Vous* or *Le Pacific* turned the drawing black, and it stayed black until the page was loaded again.
+
 ## 0.1.0 — 2026-12-30
 
 The first version: one room, its page and its block. Omeka S 4.2 or later, PHP 8.4 or later.
