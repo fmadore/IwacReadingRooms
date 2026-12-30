@@ -11,7 +11,7 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 
 ### Changed
 
-- **A page read up close is easier to read.** The eye gets used to the light, as it does over a real page: ink stands out about a third more, and in the evening the lamp yellows the paper less. Covers get half of that, so that their colours and faces stay as printed.
+- **A page read up close is easier to read.** The eye gets used to the light, as it does over a real page: in the evening ink stands out about a third more and the lamp yellows the paper less; by day the gain is smaller. Covers get half of that, so that their colours and faces stay as printed.
 - Images from the collection are cleaned up to three at a time, and each one faster: a table of eight documents is ready in half the time.
 
 ### Fixed
