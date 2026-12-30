@@ -15,7 +15,9 @@
       block.classList.add('is-open');
       frame.focus({ preventScroll: true });
       const { top, bottom } = frame.getBoundingClientRect();
-      if (top < 0 || bottom > innerHeight) frame.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      // What a theme's masthead covers while the page scrolls: IWAC-theme says it here.
+      const masthead = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      if (top < masthead || bottom > innerHeight) frame.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
   }
 })();

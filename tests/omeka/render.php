@@ -14,8 +14,11 @@ declare(strict_types=1);
  *
  * The release directory must be disposable and hold the module as modules/IwacReadingRooms:
  * config/database.ini and config/local.config.php are rewritten. With IWAC-SEO unpacked in
- * modules/IwacSeo, the two are also tried together, as on islam.zmo.de; without it, that part is left out. The database must exist and be
- * empty; nothing is dropped, and a database that already holds tables is refused.
+ * modules/IwacSeo, the two are also tried together, as on islam.zmo.de; with IWAC-theme in
+ * themes/IWAC-theme, the collection's two sites wear it. What is not there is left out. The database
+ * must exist and be empty; nothing is dropped, and a database that already holds tables is refused.
+ *
+ * What the block looks like in the theme is for a browser: theme.spec.mjs, on the sites that --serve keeps up.
  *
  * Environment: OMEKA_DB_HOST (127.0.0.1), OMEKA_DB_PORT, OMEKA_DB_USER, OMEKA_DB_PASSWORD,
  * OMEKA_DB_NAME, OMEKA_PORT (8098).
@@ -119,19 +122,30 @@ $modules->install($modules->getModule('IwacReadingRooms'));
 $services = $signIn($boot());
 $api = $services->get('Omeka\ApiManager');
 $block = static fn (array $data): array => ['o:layout' => 'iwacReadingRoom', 'o:data' => $data];
+// The collection's two sites under its own theme when it is there, and one under the theme that Omeka ships.
+$themed = is_file("{$omekaPath}/themes/IWAC-theme/config/theme.ini");
+$theme = $themed ? 'IWAC-theme' : 'default';
 $sites = [
-    'westafrica' => ['Islam West Africa Collection', 'en_US', 'A room to walk through', 'An introduction.'],
-    'afrique_ouest' => ['Collection Islam Afrique de l’Ouest', 'fr', 'Une salle à parcourir', 'Texte d’introduction.'],
+    'westafrica' => ['Islam West Africa Collection', 'en_US', $theme, 'A room to walk through', 'An introduction.'],
+    'afrique_ouest' => ['Collection Islam Afrique de l’Ouest', 'fr', $theme, 'Une salle à parcourir', 'Texte d’introduction.'],
+    'elsewhere' => ['Another collection', 'en_US', 'default', 'A room to walk through', 'An introduction.'],
 ];
-foreach ($sites as $slug => [$title, $locale, $heading, $introduction]) {
+foreach ($sites as $slug => [$title, $locale, $siteTheme, $heading, $introduction]) {
     $id = $api->create('sites', [
-        'o:title' => $title, 'o:slug' => $slug, 'o:theme' => 'default', 'o:is_public' => true,
+        'o:title' => $title, 'o:slug' => $slug, 'o:theme' => $siteTheme, 'o:is_public' => true,
     ])->getContent()->id();
+    // As an editor lays out a page: a title and some text, then the room.
     $api->create('site_pages', [
         'o:site' => ['o:id' => $id], 'o:slug' => 'room', 'o:title' => 'Room', 'o:is_public' => true,
-        'o:block' => [$block([
-            'room' => 'togo', 'heading' => " {$heading} ", 'introduction' => "<p>{$introduction}</p><script>alert(1)</script>",
-        ])],
+        'o:layout' => 'grid', 'o:layout_data' => ['grid_columns' => 12],
+        'o:block' => [
+            ['o:layout' => 'pageTitle', 'o:data' => []],
+            ['o:layout' => 'html', 'o:data' => ['html' => '<h2>Section</h2><p>Text above the room.</p>']],
+            $block([
+                'room' => 'togo', 'heading' => " {$heading} ", 'introduction' => "<p>{$introduction}</p><script>alert(1)</script>",
+            ]),
+            ['o:layout' => 'html', 'o:data' => ['html' => '<p>Text below it.</p>']],
+        ],
     ]);
     $services->get('Omeka\Settings\Site')->set('locale', $locale, $id);
 }
@@ -213,7 +227,15 @@ $page('/s/afrique_ouest/page/room', 200, [
     'href="/s/afrique_ouest/salle-de-lecture/togo"', '!Enter the room',
 ]);
 
-// The room's own page, without the theme around it.
+$page('/s/elsewhere/page/room', 200, ['>A room to walk through</h2>', 'href="/s/elsewhere/reading-room/togo"', 'Enter the room']);
+
+// The theme prints the page around the block, the text above it and below it, and nothing around the room.
+$around = $themed ? ['class="main-header', 'id="menu-drawer"', 'class="main-footer', '/themes/IWAC-theme/asset/css/style.css'] : ['/themes/default/asset/css/style.css'];
+$page('/s/westafrica/page/room', 200, [...$around, 'Text above the room.', 'Text below it.']);
+$page('/s/westafrica/reading-room/togo', 200, array_map(static fn (string $printed): string => "!{$printed}", $around));
+
+// The room's own page. A site of the same Omeka that has no translation names none.
+$page('/s/elsewhere/reading-room/togo', 200, ['<html lang="en">', '· Another collection</title>', '!hreflang']);
 $html = $page('/s/westafrica/reading-room/togo', 200, [
     '<html lang="en">', 'In the Stacks – A reading room in Togo · Islam West Africa Collection</title>', 'This room needs JavaScript.',
     'hreflang="fr" href="http://127.0.0.1:' . $port . '/s/afrique_ouest/salle-de-lecture/togo"', 'rel="canonical"', '!noindex',
@@ -367,7 +389,7 @@ if ($failures) {
         fwrite(STDERR, "\nOmeka's log:\n  " . implode("\n  ", array_unique($logged[0])) . "\n");
     }
 } else {
-    echo "Omeka {$version}" . ($beside ? ', with IWAC-SEO' : ', without IWAC-SEO') . ": {$checks} checks passed.\n";
+    echo "Omeka {$version}, " . ($themed ? 'in' : 'without') . ' IWAC-theme, ' . ($beside ? 'with' : 'without') . " IWAC-SEO: {$checks} checks passed.\n";
 }
 if (in_array('--serve', $argv, true)) {
     echo "Serving http://127.0.0.1:{$port}/s/westafrica/page/room and http://127.0.0.1:{$port}/s/afrique_ouest/page/room. Ctrl+C stops it.\n";

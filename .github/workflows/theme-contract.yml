@@ -1,0 +1,36 @@
+# Are tokens.json and scripts/theme-token-guard.cjs still those of IWAC-theme?
+#
+# Both are copies, and every other check compares the module with them: a copy that nobody refreshed
+# would keep the module on an old contract, and stay green. Once a week, and when a pull request
+# touches one of them, they are compared with the theme's main branch. The comparison is the theme's
+# own: a copy ahead of it passes, a copy behind it fails and says what to do.
+
+name: Theme contract
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tokens.json
+      - scripts/theme-token-guard.cjs
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: The copies are the theme's
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - run: node scripts/check-theme-tokens.mjs --against-theme-master

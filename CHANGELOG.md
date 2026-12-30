@@ -7,6 +7,7 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 ### Fixed
 
 - **A complete issue can be read up close.** In 0.1.0, a click on the front page of an issue of *Le Rendez-Vous* or *Le Pacific* turned the drawing black, and it stayed black until the page was loaded again.
+- **The block keeps to the site's theme.** Its title is headed like the other sections of the page, where it was larger than all of them, and its introduction fills the width. Opened in the page, the room no longer stays partly under the site's masthead, and it follows a change between light and dark even while it is loading.
 
 ## 0.1.0 — 2026-12-30
 

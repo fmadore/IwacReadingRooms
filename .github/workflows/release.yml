@@ -136,7 +136,7 @@ jobs:
                           asset/css/room.css asset/css/block.css asset/js/block.js asset/rooms/togo/room.json; do
             grep -qxF "$required" contents.txt || { echo "::error::Missing from the zip: $required"; exit 1; }
           done
-          if grep -E '^(\.|tests/|tools/|scripts/|docs/|node_modules/|vendor/|AGENTS\.md|CLAUDE\.md|package|eslint|playwright|php(cs|stan|unit))' contents.txt; then
+          if grep -E '^(\.|tests/|tools/|scripts/|docs/|node_modules/|vendor/|AGENTS\.md|CLAUDE\.md|package|tokens\.json|eslint|playwright|php(cs|stan|unit))' contents.txt; then
             echo "::error::Development files leaked into the zip."
             exit 1
           fi
