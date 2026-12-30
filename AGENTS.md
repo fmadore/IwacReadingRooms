@@ -18,7 +18,8 @@ exists as a list.
 | `asset/rooms/<id>/` | a room: its definition, words, data, light, materials. Everything the engine must not know |
 | `asset/lib/` | three.js, a bundle of the classes the engine uses. `tools/three.mjs` makes it |
 | `asset/dist/` | built by `npm run build`, not committed |
-| `scripts/` | the build, the translation catalogue, the test pages |
+| `scripts/` | the build, the translation catalogue, the test pages, the check against the theme's tokens |
+| `tokens.json`, `scripts/theme-token-guard.cjs` | the values and the rules of IWAC-theme: copies, never edited here |
 | `tests/` | `php/`, `js/`, `browser/`, `omeka/` (a real Omeka), `phpstan/`, `fixtures/` |
 | `tools/` | what makes a room: `make_sources.py`, `previews.mjs`, `weights.mjs`, `standalone.mjs` (a page to try without Omeka), and the [workshop](tools/workshop/README.md) for its furniture, materials, light and documents. Never shipped |
 
@@ -49,11 +50,12 @@ you add a line there.
 
 ```bash
 npm ci                 # once
-npm run lint           # ESLint
-npm test               # rooms, words, page layout, cleaning (node:test)
+npm run lint           # ESLint, then the page block against the theme's tokens
+npm test               # rooms, words, page layout, cleaning, the theme's colours (node:test)
 npm run build          # asset/dist/
 npm run test:browser   # Playwright, on the built engine: Chromium, Firefox, WebKit
-npm run verify         # all of the above, in order
+npm run test:theme     # Playwright, on the block in a real Omeka with IWAC-theme: see Tests
+npm run verify         # all of the above but test:theme, in order
 npm run serve          # the pages without Omeka
 npm run fixtures       # re-render tests/fixtures/ after a change in view/ or src/
 npm run strings        # template.pot, and fr.mo from fr.po
@@ -63,6 +65,7 @@ composer install && composer test && composer lint && composer analyse
 | You changed | Run | Commit too |
 |---|---|---|
 | `view/` or `src/` | `npm run fixtures`, `composer test`, `composer lint`, `composer analyse`, `tests/omeka/render.php` | `tests/fixtures/` |
+| the page block: `block.css`, `block.js`, its template | `npm run lint`, `npm run test:theme` | |
 | a string in PHP | translate it in `language/fr.po`, then `npm run strings` | `language/` |
 | `asset/js/` or `asset/css/` | `npm run verify` | |
 | a file of a room | `node tools/weights.mjs <room>`, `npm test` | |
@@ -86,6 +89,13 @@ and reinstalls it, one process per step (`step.php`).
 - **The block works under any theme.** Its colours are IWAC-theme tokens with their light value as a fallback. Its
   links are styled with `:any-link` behind the block's class, because a theme's `a:link` outranks a single class:
   Omeka's default theme printed the button's label dark red on blue.
+- **In IWAC-theme, the block is one more section of the page.** Its title is headed as the theme heads its own, and
+  `block--self-ruled` lets the theme drop the second rule; its text fills the width; its focus is the theme's outline. The
+  theme's `docs/DESIGN-SYSTEM.md` has the rules, `tokens.json` the values. `room.css` has the same colours under French
+  names, because the room is printed without the theme: `tests/js/theme.test.mjs` compares them.
+- **When the theme changes a token,** `.github/workflows/theme-contract.yml` fails on the following Monday. Copy the
+  two files again from a checkout of IWAC-theme (`tokens.json`, and `scripts/lib/theme-token-guard.cjs` into
+  `scripts/`), then run `npm run lint` and `npm test`.
 - Settings reach the engine as a JSON island, `#settings`. `asset/js/adresses.js` documents each key.
 - The block takes its site from `$view->currentSite()`.
 
@@ -167,6 +177,11 @@ The code and its comments are in French. The words that matter:
 
 ## Tests
 
+- `tests/omeka/theme.spec.mjs` looks at the block in a browser, in IWAC-theme and in the theme Omeka ships: its colours
+  and sizes, the site's switch between light and dark, the masthead, the page's width.
+  `.github/scripts/fetch-iwac-theme.sh` fetches the theme (move its version when the theme is released).
+  `npm run test:theme` installs an Omeka in an empty database, like `render.php`; to run it again and again, keep the
+  sites up with `php tests/omeka/render.php --serve` and set `OMEKA_URL=http://127.0.0.1:8098`.
 - `tests/browser/` opens the pages in `tests/fixtures/`, printed by the real templates, with the **built** engine. No
   test calls islam.zmo.de: the images are drawn on the spot.
 - `@drawing` needs WebGL and `@axe` runs in Chromium only. A drawing test on a machine without a graphics card is slow,

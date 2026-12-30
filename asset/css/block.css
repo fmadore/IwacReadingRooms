@@ -1,17 +1,27 @@
 /* The reading-room page block. Colours, type and spacing are the IWAC theme's tokens; each fallback is that
-   token's light value, for a site with another theme. The room itself has its own stylesheet, room.css. */
+   token's light value, for a site with another theme (`npm run lint:theme` compares them). The room itself has its
+   own stylesheet, room.css. */
 
 .iwac-reading-room__stage,
 .iwac-reading-room__stage * {
     box-sizing: border-box;
 }
 
+/* A section of the page, headed as the theme heads its own: a rule, then the title. In a section that already has its
+   rule, the theme drops this one: that is what the class block--self-ruled asks for. */
 .iwac-reading-room__heading {
     margin: 0 0 var(--space-4, 1rem);
+    padding-block-start: var(--space-4, 1rem);
+    border-block-start: 2px solid var(--ink-strong, #05070c);
+    font-family: var(--font-headings, "Besley", "Source Serif 4", Georgia, "Times New Roman", serif);
+    font-size: var(--text-lg, 1.1875rem);
+    font-weight: 800;
+    line-height: var(--line-height-tight, 1.25);
+    letter-spacing: var(--tracking-display, -0.01em);
+    color: var(--ink-strong, #05070c);
 }
 
 .iwac-reading-room__introduction {
-    max-width: 44rem;
     margin-bottom: var(--space-5, 1.25rem);
 }
 
@@ -100,7 +110,7 @@ body[data-theme="dark"] .iwac-reading-room__picture--evening {
 }
 
 .iwac-reading-room__teaser {
-    font-size: var(--text-base, 1rem);
+    font-size: var(--text-base, 1.0625rem);
     line-height: var(--line-height-normal, 1.5);
     text-wrap: pretty;
 }
@@ -156,7 +166,7 @@ body[data-theme="dark"] .iwac-reading-room__picture--evening {
 .iwac-reading-room__enter:focus-visible,
 .iwac-reading-room__list:focus-visible {
     outline: var(--focus-outline, 2px solid #18298d);
-    outline-offset: 3px;
+    outline-offset: 2px;
 }
 
 .iwac-reading-room__note {

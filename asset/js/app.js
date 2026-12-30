@@ -655,11 +655,8 @@ let accorder = () => {};
 function nommerHeure() { for (const b of document.querySelectorAll('[data-heure]')) b.textContent = nuit() ? T.boutons.jour : T.boutons.soir; }
 function changerHeure() { heure = nuit() ? 'jour' : 'nuit'; accorder(); }
 app.addEventListener('click', (e) => { if (e.target.closest('[data-heure]')) changerHeure(); });
-// le thème du site garde sa préférence dans ce navigateur ; un autre onglet, ou la page autour du cadre, peut la changer (show.phtml la lit au départ)
-addEventListener('storage', (e) => {
-  if (e.key === CLE_TABLE && modele) { decote.relire(); rafraichir(); } // la même table, ouverte dans un autre onglet
-  if (e.key !== 'iwac-theme-preference') return; if (e.newValue === 'dark' || e.newValue === 'light') racine.dataset.theme = e.newValue; else delete racine.dataset.theme;
-});
+// la même table, ouverte dans un autre onglet. Le clair ou le sombre choisi pour le site, c'est show.phtml qui le suit, dès le début
+addEventListener('storage', (e) => { if (e.key === CLE_TABLE && modele) { decote.relire(); rafraichir(); } });
 
 async function dessiner() {
   if (scene || dessiner.encours || listeSeule()) return;

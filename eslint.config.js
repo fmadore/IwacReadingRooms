@@ -2,7 +2,8 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['asset/lib/', 'asset/dist/', 'vendor/', 'tools/workshop/'] },
+  // scripts/theme-token-guard.cjs is IWAC-theme's file, copied as it is.
+  { ignores: ['asset/lib/', 'asset/dist/', 'vendor/', 'tools/workshop/', 'scripts/theme-token-guard.cjs'] },
   js.configs.recommended,
   {
     files: ['asset/**/*.js'],

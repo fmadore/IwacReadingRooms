@@ -28,6 +28,13 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 - An issue taken from its pile showed its own cover, but the ones just before and after it stayed hatched. They now show theirs too.
 - In French, a title that had no space before its question or exclamation mark now gets one, so that the mark never starts a line. Titles in other languages are left as they are.
 
+## 0.1.1 — 2026-12-30
+
+### Fixed
+
+- **A complete issue can be read up close.** In 0.1.0, a click on the front page of an issue of *Le Rendez-Vous* or *Le Pacific* turned the drawing black, and it stayed black until the page was loaded again.
+- **The block keeps to the site's theme.** Its title is headed like the other sections of the page, where it was larger than all of them, and its introduction fills the width. Opened in the page, the room no longer stays partly under the site's masthead, and it follows a change between light and dark even while it is loading.
+
 ## 0.1.0 — 2026-12-30
 
 The first version: one room, its page and its block. Omeka S 4.2 or later, PHP 8.4 or later.

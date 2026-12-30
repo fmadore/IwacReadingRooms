@@ -21,7 +21,7 @@ $address = $page->url($this, $site, $room);
 ?>
 <section class="iwac-reading-room" data-embed="<?php echo $this->escapeHtmlAttr("{$address}?embed=1"); ?>" data-title="<?php echo $this->escapeHtmlAttr($room->place($lang)); ?>">
     <?php if ($heading !== '') : ?>
-    <h2 class="iwac-reading-room__heading"><?php echo $this->escapeHtml($heading); ?></h2>
+    <h2 class="iwac-reading-room__heading block--self-ruled"><?php echo $this->escapeHtml($heading); ?></h2>
     <?php endif; ?>
     <?php if ($introduction !== '') : ?>
     <div class="iwac-reading-room__introduction"><?php echo $introduction; ?></div>

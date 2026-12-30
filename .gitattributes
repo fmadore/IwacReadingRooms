@@ -15,6 +15,9 @@
 /asset/lib/three-*.min.js   linguist-vendored -diff
 /asset/rooms/*/data/*.json  linguist-generated -diff
 /tests/fixtures/*.html      linguist-generated
+# IWAC-theme's own files, copied as they are.
+/tokens.json                    linguist-generated -diff
+/scripts/theme-token-guard.cjs  linguist-vendored -diff
 
 # Left out of the release zip that .github/workflows/release.yml builds with git archive.
 # An Omeka installation needs Module.php, config/, src/, view/, asset/ and language/, and
@@ -32,6 +35,7 @@
 /scripts               export-ignore
 /package.json          export-ignore
 /package-lock.json     export-ignore
+/tokens.json           export-ignore
 /eslint.config.js      export-ignore
 /playwright.config.mjs export-ignore
 /phpcs.xml.dist        export-ignore
