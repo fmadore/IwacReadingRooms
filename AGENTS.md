@@ -112,6 +112,7 @@ The code and its comments are in French. The words that matter:
 | `pres`, `dePres` | a document seen close up |
 | `decote`, `mettre de côté` | setting a document aside; `table` is both the stop and what lies on it |
 | `venue` | a table received through a link: shown, never changed |
+| `cote`, `ecarter` | the newspaper or issue in hand slides a little to the side when it is set aside (`COTE` in `table.js`) |
 | `deposes`, `etaler`, `empiler` | the documents lying on the table; spread out, or in a pile beside the one in hand |
 | `plateau` | the free part of the table |
 | `vrais`, `figurees`, `hachures` | what comes from the collection as it is; the pages drawn around it; the hatching |
@@ -132,12 +133,17 @@ The code and its comments are in French. The words that matter:
   that too. Ask IIIF for `!1600,1600` (at most this size): a fixed width answers 400 when the original is narrower.
 - **On paper, only the list remains** (`@media print` in `room.css`): no drawing, no button, and `.adresse` names each
   record, since a link leads nowhere there. A new control in the list needs a place in that rule.
+- **In the list, the documents come first.** What copies or shares a table is folded into one button, and what empties it is
+  at the very end, far from the others.
 - **A script that asks islam.zmo.de for many images or records does it one request at a time.** The site closes the
   connection on a client in a hurry. `tools/make_sources.py` shows how.
 - **Every material needs its own `customProgramCacheKey`.** Without one, three.js gives two materials the same
   program: the floor lost its reflection and the pages burnt out.
 - **Brightness is set stop by stop**, in `ambiances` in the room's `definition.js` (`oeil`). `table` is a stop like the
   others: the evening lamp is strong, and a page under it would burn.
+- **Reading up close has its own light** (`lire` in `AMBIANCES`, `scene.js`; `oeil.lit` says how far the eye has got used to it):
+  more contrast, and less yellow in the evening. Set it on the palest newspaper, then check a cover: covers take half of it,
+  for the faces in their photographs.
 - **A weight in `definition.js` is a byte count**, used by the progress bar. `npm test` recounts it.
 - Storage: `iwac-reading-rooms-<room>-parcours` (documents opened), `iwac-reading-rooms-<room>-table` (documents set
   aside: `{ documents: [identifiers], ordre: 'trouvaille' | 'date' }`) and `iwac-reading-rooms-liste` (list preferred).

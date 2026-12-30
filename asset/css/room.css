@@ -314,6 +314,8 @@ details .note li+li{margin-top:.3rem}
 .alaune b{font-weight:inherit}
 .alaune span{display:block;margin-bottom:.15rem;font:600 .9375rem/1.3 var(--etroit);color:var(--encre-claire)}
 .gestes{display:flex;flex-wrap:wrap;gap:.5rem}
+.gestes [aria-expanded]::after{content:"";display:inline-block;width:.42rem;height:.42rem;margin:0 .1rem .16rem .5rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.gestes [aria-expanded=true]::after{margin-bottom:-.04rem;transform:rotate(225deg)}
 @media (min-width:561px){.app[data-dessin=pret]:not(.liste) .gestes [data-decote]{display:none}}
 .sommaire{border-top:1px solid var(--encre)}
 .sommaire details:first-child{border-top:0}
@@ -332,6 +334,7 @@ details .note li+li{margin-top:.3rem}
 .decotes .ou a{flex:1}
 .decotes .ou button{flex:none}
 .decotes button{min-height:40px;padding-block:.35rem}
+.a-copier>*+*{margin-top:.5rem}
 #a-copier{width:100%;padding:.6rem .7rem;font:400 .9375rem/1.5 var(--outil);color:var(--encre);background:var(--creux);border:1px solid var(--bord-fort);resize:vertical}
 /* sans le dessin, la liste tient lieu de table : les documents y sont côte à côte, avec leur image */
 .app:is(.liste,[data-dessin=absent])[data-arret=table] .fiche{padding-inline:max(1rem,(100% - 68rem)/2)}
@@ -364,7 +367,7 @@ details .note li+li{margin-top:.3rem}
   .tete{padding-inline:0}
   .corps{position:static;overflow:visible}
   .app .fiche.fiche.fiche.fiche{position:static;display:block;width:auto;height:auto;padding:0;border:0;overflow:visible;visibility:visible;transform:none;container-type:normal}
-  .salle,.site,.choix,.astuce,.fiche-tete,.avis,.gestes,.decotes button,.parcours,.pied .clavier,#a-copier,#a-copier+*{display:none!important}
+  .salle,.site,.choix,.astuce,.fiche-tete,.avis,.gestes,.decotes button,.parcours,.pied .clavier,.a-copier{display:none!important}
   .adresse{display:block;margin-top:.35rem;font:400 .875rem/1.4 var(--outil);color:var(--encre-claire);overflow-wrap:anywhere}
   .une :is(img,canvas){width:auto;max-width:100%;max-height:220mm}
   .decotes>li,.une,.suite li,.sommaire details{break-inside:avoid}

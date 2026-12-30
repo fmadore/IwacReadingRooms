@@ -203,7 +203,7 @@ function montrer({ premier = false } = {}) {
   }
   if (surElle) deTable = { cle: etat.cle, vers: avant.cle }; else if (deTable?.cle !== etat.cle) deTable = null; // passer au voisin, c'est reprendre la visite
   signer();
-  accueilli ||= etat.type !== 'salle'; accueil = !accueilli;
+  accueilli ||= etat.type !== 'salle'; accueil = !accueilli; emporte = false;
   if (etat.type === 'coupure' || etat.type === 'numero') retenir(etat.cle);
   ecrire();
   const m = disposer();
@@ -368,6 +368,7 @@ function regarder(pres, cle = etat.vise) {
 // ---------------------------------------------------------------- mettre de côté
 
 let remis = []; // ce que l'on vient de tout remettre en place, tant que l'on peut encore le reprendre
+let emporte = false; // les boutons qui copient la table, dépliés dans la liste
 /** Sur la table, passe à un document : on le désigne, ou on le regarde à son tour quand on en voyait déjà un de près. */
 function choisir(cle) {
   if (etat.pres) { regarder(true, cle); return; }
@@ -391,7 +392,7 @@ function rafraichir() {
   if (table && !etat.objet.documents.some((d) => d.cle === etat.vise)) etat = { ...etat, vise: undefined, pres: false };
   if (table || etat.type === 'salle') {
     const haut = fiche.scrollTop;
-    ecrire(); fiche.scrollTop = haut;
+    ecrire(); fiche.scrollTop = table && !etat.objet.documents.length ? 0 : haut; // une table que l'on vient de vider se lit depuis son titre
     if (dedans) {
       const L = contenu.querySelectorAll('.decotes [data-decote]'), suivant = ligne >= 0 ? L[Math.min(ligne, L.length - 1)] : contenu.querySelector(`[data-table="${quoi === 'vider' ? 'reprendre' : quoi}"]`);
       (suivant || $('titre-arret')).focus({ preventScroll: ligne < 0 });
@@ -408,7 +409,11 @@ const lienDe = (table) => reglages.page && `${new URL(reglages.page, document.ba
 async function copier(texte, b, dit) {
   try { await navigator.clipboard.writeText(texte); souffler(dit); } catch {
     let t = $('a-copier');
-    if (!t) { t = Object.assign(document.createElement('textarea'), { id: 'a-copier', readOnly: true, rows: 8 }); t.setAttribute('aria-label', T.table.aCopier); b.parentElement.after(Object.assign(document.createElement('p'), { className: 'note', textContent: T.table.aCopier }), t); espacer(t.previousSibling); }
+    if (!t) {
+      const d = Object.assign(document.createElement('div'), { className: 'a-copier' });
+      t = Object.assign(document.createElement('textarea'), { id: 'a-copier', readOnly: true, rows: 8 }); t.setAttribute('aria-label', T.table.aCopier);
+      d.append(Object.assign(document.createElement('p'), { className: 'note', textContent: T.table.aCopier }), t); espacer(d); b.parentElement.after(d);
+    }
     t.value = texte; t.focus(); t.select();
   }
 }
@@ -422,6 +427,7 @@ const GESTES_TABLE = {
     aDire = T.table.adoptes(n, L.filter((d) => !decote.a(d.cle)).length);
     changer('table');
   },
+  emporter(b) { emporte = !emporte; b.setAttribute('aria-expanded', String(emporte)); $('emporter').hidden = !emporte; },
   copier(b) { copier(fiches.citations(etat.objet, lienDe(etat.objet)), b, T.table.copiee); },
   lien(b) { copier(lienDe(etat.objet), b, T.table.lienCopie); },
 };
@@ -594,7 +600,7 @@ try {
   const [coupures, numeros, piles, resumes, sources] = await Promise.all([...['clippings', 'issues', 'piles', `summaries.${reglages.lang}`].map((f) => recevoirJson(`data/${f}.json`)), reglages.images === 'omeka' ? recevoirJson('sources.json') : null]);
   if (sources) declarerSources(sources);
   modele = construire(LIEU, M, { coupures, numeros, piles, resumes });
-  fiches = creerFiches(modele, T, M, { vu, parcours: () => parcours, suite: () => etat.suite || 0, doigt: () => doigt.matches, petit: () => debout.matches && doigt.matches, accueil: () => accueil, nuit, decote: (cle) => decote.a(cle), remis: () => remis.length });
+  fiches = creerFiches(modele, T, M, { vu, parcours: () => parcours, suite: () => etat.suite || 0, doigt: () => doigt.matches, petit: () => debout.matches && doigt.matches, accueil: () => accueil, nuit, decote: (cle) => decote.a(cle), remis: () => remis.length, emporte: () => emporte });
   decote = creerDecote(modele, { lire: () => memoire.lire(CLE_TABLE, null), ecrire: (x) => memoire.ecrire(CLE_TABLE, x) }); decote.relire();
   parcours = memoire.lire(CLE, []).filter((cle) => modele.cles.has(cle));
   montrer({ premier: true });

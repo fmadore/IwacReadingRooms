@@ -110,13 +110,21 @@ test('a table can be given as a link or as a list, even when the clipboard refus
   await page.goto(`${EN}#table`);
   const list = page.locator('#contenu');
   await expect(list).toContainText('Keywords that several clippings share: ');
-  await list.getByRole('button', { name: 'Copy the link' }).click();
+  // What copies the table stays folded, so that the documents come first.
+  const link = list.getByRole('button', { name: 'Copy the link' });
+  await expect(link).toBeHidden();
+  await list.getByRole('button', { name: 'Copy or share' }).click();
+  await link.click();
   await expect(page.locator('#astuce')).toContainText('Link copied');
   expect(await page.evaluate(() => globalThis.copied)).toMatch(/^http.+\/s\/westafrica\/reading-room\/togo#table=iwac-article-0008764,iwac-article-0008762$/);
   await page.evaluate(() => { globalThis.refused = true; });
   await list.getByRole('button', { name: 'Copy the list' }).click();
   await expect(list.getByRole('textbox')).toBeFocused();
   await expect(list.getByRole('textbox')).toHaveValue(/westafrica\/item\/iwac-article-0008762/);
+  // On paper, that text goes, and the documents stay.
+  await page.emulateMedia({ media: 'print' });
+  await expect(list.locator('#a-copier')).toBeHidden();
+  await expect(list.locator('.decotes > li').last()).toBeVisible();
 });
 
 test('on paper, the list is whole, and a record goes by its address', async ({ page }) => {

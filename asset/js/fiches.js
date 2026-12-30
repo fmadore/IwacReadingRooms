@@ -13,7 +13,7 @@ export const h = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCo
 /** Un lien qui mène à la collection, hors de cette page. */
 export const SORTIR = '<svg class="sortir" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg>';
 
-/** visite : ce que la page sait de la personne qui la lit, en fonctions : vu(cle), parcours(), suite(), doigt(), petit(), accueil(), nuit(), decote(cle), remis(). */
+/** visite : ce que la page sait de la personne qui la lit, en fonctions : vu(cle), parcours(), suite(), doigt(), petit(), accueil(), nuit(), decote(cle), remis(), emporte(). */
 export function creerFiches(modele, T, M, visite) {
   const { vu } = visite, maj = T.majuscule;
   const lang = (l) => { const c = LANGUES[l] || ''; return c && c !== reglages.lang ? ` lang="${c}"` : ''; };
@@ -249,14 +249,18 @@ export function creerFiches(modele, T, M, visite) {
           <figure class="une">${image(f, large, haut, dit)}${!numero && o.m.length > 1 ? `<figcaption>${K.suite}</figcaption>` : ''}</figure>
           <p class="ou"><a href="#${h(cleOu)}">${h(K.trouve(ou))}</a>${t.venue ? '' : ` <button type="button" data-decote="${h(cle)}" aria-label="${h(K.retirerDit(titre))}">${K.retirer}</button>`}</p>${imprimee(o)}</li>`;
       };
+      // les titres d'abord : ce qui emporte la table tient en un bouton, et ce qui la vide attend tout en bas, loin de lui. Sans lien à donner, il ne reste que la liste à copier
+      const la = visite.emporte(), emporter = !reglages.page ? [bouton('copier', T.boutons.copier), '']
+        : [` <button type="button" data-table="emporter" aria-expanded="${la}" aria-controls="emporter">${T.boutons.emporter}</button>`, `<p class="gestes" id="emporter"${la ? '' : ' hidden'}>${bouton('copier', T.boutons.copier)}${bouton('lien', T.boutons.copierLien)}</p>`];
       return {
         nom,
         html: `${titreArret(nom)}
         <p>${introTable(t)}</p>
-        ${C.length ? `<p class="note">${K.communs(`<span${francais}>${C.map(([mot, n]) => h(`${mot} (${n})`)).join(', ')}</span>`)}</p>` : ''}
-        <p class="gestes">${L.length > 1 ? bouton('ordre', motOrdre(t)) : ''}${bouton('copier', T.boutons.copier)}${t.venue ? bouton('adopter', T.boutons.adopter) : `${reglages.page ? bouton('lien', T.boutons.copierLien) : ''}${bouton('vider', T.boutons.vider)}`}</p>
+        <p class="gestes">${t.venue ? bouton('adopter', T.boutons.adopter) : ''}${L.length > 1 ? bouton('ordre', motOrdre(t)) : ''}${emporter[0]}</p>${emporter[1]}
         <ol class="decotes">${L.map(entree).join('')}</ol>
-        ${t.venue ? '' : `<p class="note">${K.memoire(PLACES)}${reglages.page ? ` ${K.lien}` : ''}</p>`}`,
+        ${C.length ? `<p class="note">${K.communs(`<span${francais}>${C.map(([mot, n]) => h(`${mot} (${n})`)).join(', ')}</span>`)}</p>` : ''}
+        ${t.venue ? '' : `<p class="note">${K.memoire(PLACES)}${reglages.page ? ` ${K.lien}` : ''}</p>
+        <p class="gestes">${bouton('vider', T.boutons.vider)}</p>`}`,
       };
     },
   };

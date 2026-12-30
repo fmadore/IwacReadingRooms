@@ -14,6 +14,8 @@ import { vraie } from './vrais.js';
 import { lireImage, aPlusFin } from './images.js';
 
 const BLANC = [1, 1, 1], CREME = [1.02, 1.0, 0.98];
+/** De combien se décale ce que l'on tient, quand on le met de côté : assez pour que cela se voie, pas assez pour toucher la pile voisine (centimètres, radians). */
+export const COTE = { journal: { x: 2, r: -0.03 }, numero: { x: 1.1, r: -0.02 } };
 const tenu = (a, b, t) => { const p = a.pris ?? PRIS; return p + ((b.pris ?? PRIS) - p) * t; }; // ce que le papier tient d'un signet, pendant qu'on tourne la page
 const doux = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -381,13 +383,16 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
     const place = (q) => { const e = q.k - (q.nk - 1) / 2, x = Math.min(l - 1.4, milieu + e * 1.8 * sc); return { x: sc * x, y: haut(x, h / 2 - 1.9, sc) + 0.09, z: h / 2 - 1.9, long: 5.6 + alea(Number(q.id)) * 0.8, eventail: e * 0.06, sol: (X, z) => (z < h / 2 ? haut(Math.abs(X), z, X < 0 ? -1 : 1) : 0) }; };
     const si = signets(e.coupures, place);
     si.eclairer(c.rang, 1);
-    /** o : de 0, plié, à 1, ouvert. */
-    let ouvert = 0;
+    let ouvert = 0, cote = 0; // de 0, plié, à 1, ouvert ; de 0, devant soi, à 1, mis de côté
+    const ou = () => ({ x: COTE.journal.x * cote, y: 0, z: 0, r: COTE.journal.r * cote });
+    /** Il tourne autour de son milieu, et non de sa pliure. */
+    const centrer = (x, z, tour) => { const m = (l / 2) * (1 - ouvert); pris.position.x = x - m * Math.cos(tour); pris.position.z = z + m * Math.sin(tour); pris.rotation.y = tour; };
+    const elever = (y) => { pris.position.y = y; for (const x of ombres) x.position.y = (x.userData.y ?? 0.05) - y; };
     function ouvrir(o) {
       ouvert = o;
       const a = Math.PI * (1 - o), w = Math.sin(a / 2) ** 2;
       if (w !== pli) { pli = w; for (const f of feuilles) f(w); }
-      pris.position.x = (-l / 2) * (1 - o);
+      const { x: ici, r: tour } = ou(); centrer(ici, 0, tour);
       gauche.rotation.z = -a; gauche.position.y = 0.4 * Math.sin(a);
       if (sc < 0) si.places.forEach((p, i) => { // un signet de la page de gauche tourne avec elle
         const C = Math.cos(-a), D = Math.sin(-a), y = p.y + (ferme(-p.x, p.z) + 0.09 - p.y) * w;
@@ -399,15 +404,18 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
     /** Il arrive plié : de la salle, on le pose ; de la table, on le rapproche. */
     function animer(t) {
       ouvrir(ouvert);
-      const d = depuis ? doux(0, 1, t) : 1 - (1 - t) ** 3, D = depuis || { x: 0, y: 11, z: 6, r: 0 };
-      pris.position.x += D.x * (1 - d); pris.position.y = D.y * (1 - d) + (depuis ? 2.6 * Math.sin(Math.PI * d) : 0); pris.position.z = D.z * (1 - d); pris.rotation.y = D.r * (1 - d);
-      for (const x of ombres) { x.position.y = (x.userData.y ?? 0.05) - pris.position.y; if (!depuis) x.material.uniforms.uForce.value *= d; }
+      const d = depuis ? doux(0, 1, t) : 1 - (1 - t) ** 3, k = 1 - d, V = ou(), D = depuis || { ...V, y: 11, z: 6 };
+      centrer(V.x + (D.x - V.x) * k, D.z * k, V.r + (D.r - V.r) * k);
+      elever(D.y * k + (depuis ? 2.6 * Math.sin(Math.PI * d) : 0));
+      if (!depuis) for (const x of ombres) x.material.uniforms.uForce.value *= d;
     }
+    /** Mis de côté, il se décale un peu ; repris, il revient devant soi. haut : de combien on le soulève en chemin. */
+    function ecarter(k, haut = 0) { cote = k; ouvrir(ouvert); elever(haut); }
     /** La coupure que l'on regarde, depuis le milieu de la table : la page pliée, ou sa suite. */
-    const lieu = (o) => (o ? { x: sc * milieu, z: S_.y0 - h / 2, l: S_.x1 - S_.x0 } : { x: P.x + P.l / 2 - l / 2, z: P.y - h / 2, l: P.l });
+    const lieu = (o) => { const { x } = ou(); return o ? { x: x + sc * milieu, z: S_.y0 - h / 2, l: S_.x1 - S_.x0 } : { x: x + P.x + P.l / 2 - l / 2, z: P.y - h / 2, l: P.l }; };
     return {
-      e, c, signets: si, animer, ouvrir, lieu, finir: () => animer(1), ms: 560,
-      page: (o) => ({ centre: [0, 0.8, 0], demi: [o ? l : l / 2, 0.8, h / 2] }),
+      e, c, signets: si, animer, ouvrir, ecarter, ou, lieu, finir: () => animer(1), ms: 560,
+      page: (o) => ({ centre: [ou().x, 0.8, 0], demi: [o ? l : l / 2, 0.8, h / 2] }),
     };
   }
 
@@ -528,21 +536,23 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
     return { g, om, x, sg };
   }
 
-  /** de : le rang du numéro que l'on quitte, quand on passe à son voisin ; null quand on vient de la salle. depuis : sa place sur la table, s'il y était déjà { x, y, z, r }. */
-  function numero(n, de = null, depuis = null) {
+  /** de : le rang du numéro que l'on quitte, quand on passe à son voisin ; null quand on vient de la salle. depuis : sa place sur la table, s'il y était déjà { x, y, z, r }. garde : celui que l'on quitte est mis de côté. */
+  function numero(n, de = null, depuis = null, garde = false) {
     vider();
     const L = n.titre.numeros, E = n.titre.l + JEU, a = de ?? n.rang, b = n.rang, bas = Math.max(0, Math.min(a, b) - 1), haut = Math.min(L.length - 1, Math.max(a, b) + 1), somme = (l) => l.reduce((s, x) => s + pile(x), 0);
-    const lieu = (i, c) => { const ec = ecartDe(L[i]); return i === c ? { x: 0, y: 0, z: 0, r: ec.r * 0.2 } : { x: (i < c ? -E : E) + ec.x, y: somme(i < c ? L.slice(0, i) : L.slice(i + 1)), z: ec.z, r: ec.r }; };
+    const lieu = (i, c) => { const ec = ecartDe(L[i]), k = garde && i === de ? 1 : 0; return i === c ? { x: COTE.numero.x * k, y: 0, z: 0, r: ec.r * 0.2 + COTE.numero.r * k } : { x: (i < c ? -E : E) + ec.x, y: somme(i < c ? L.slice(0, i) : L.slice(i + 1)), z: ec.z, r: ec.r }; };
     const fonds = [dessous(L.slice(0, bas), -E), dessous(L.slice(haut + 1).reverse(), E)].filter(Boolean);
     const couvert = (i, c) => (Math.abs(i - c) > 1 ? 1 : 0);
-    const pieces = L.slice(bas, haut + 1).map((x) => Object.assign(fascicule(x), { dep: lieu(x.rang, a), arr: lieu(x.rang, b), t0: couvert(x.rang, a), t1: couvert(x.rang, b) })), ici = pieces.find((p) => p.n === n);
+    const pieces = L.slice(bas, haut + 1).map((x) => Object.assign(fascicule(x), { dep: lieu(x.rang, a), arr: lieu(x.rang, b), t0: couvert(x.rang, a), t1: couvert(x.rang, b) })), ici = pieces.find((p) => p.n === n), droit = ici.arr.r;
+    /** Mis de côté, il se décale un peu vers la pile ; repris, il revient au milieu. haut : de combien on le soulève en chemin. */
+    function ecarter(k, haut = 0) { Object.assign(ici.arr, { x: COTE.numero.x * k, r: droit + COTE.numero.r * k }); ici.placer(ici.arr.x, 0, 0, ici.arr.r, 1, 0, haut); }
     if (de !== null) pieces.find((p) => p.n.rang === de).nettete(demander);
     ici.nettete(() => { demander(); if (!navigator.connection?.saveData) for (const v of [n.apres, n.avant]) if (v) nette(v); }); // les voisins suivent
     function animer(t) {
       if (de === null) {
         // il arrive du côté du lecteur ; les deux piles se rapprochent
         const k = 1 - (1 - part(t, 0, 0.72)) ** 3, w = 1 - (1 - part(t, 0.22, 1)) ** 3;
-        for (const p of pieces) { const { x, y, z, r } = p.arr; if (p === ici && depuis) { const v = 1 - doux(0, 0.72, t); p.placer(depuis.x * v, depuis.y * v, depuis.z * v, r + (depuis.r - r) * v, 1, 0, 3 * Math.sin(Math.PI * v)); } else if (p === ici) p.placer(5 * (1 - k), 9 * (1 - k), 58 * (1 - k), r + 0.10 * (1 - k), k); else p.placer(x + Math.sign(x) * 26 * (1 - w), y, z, r, w); p.g.visible = p === ici || w > 0; }
+        for (const p of pieces) { const { x, y, z, r } = p.arr; if (p === ici && depuis) { const v = 1 - doux(0, 0.72, t); p.placer(x + (depuis.x - x) * v, depuis.y * v, depuis.z * v, r + (depuis.r - r) * v, 1, 0, 3 * Math.sin(Math.PI * v)); } else if (p === ici) p.placer(x + 5 * (1 - k), 9 * (1 - k), 58 * (1 - k), r + 0.10 * (1 - k), k); else p.placer(x + Math.sign(x) * 26 * (1 - w), y, z, r, w); p.g.visible = p === ici || w > 0; }
         for (const f of fonds) { f.g.position.x = f.x + Math.sign(f.x) * 26 * (1 - w); f.g.visible = w > 0; f.om.material.uniforms.uForce.value = f.om.userData.force * w; f.sg.ombre.material.uniforms.uForce.value = w; }
         return;
       }
@@ -554,7 +564,7 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {} } =
         placer(d.x + (v.x - d.x) * s, t < 0.7 ? d.y + (top - d.y) * doux(0, 0.24, t) : top + (v.y - top) * doux(0.7, 1, t), d.z + (v.z - d.z) * s, d.r + (v.r - d.r) * s);
       }
     }
-    return { pieces, animer, finir: () => animer(1), ms: de === null ? 1000 : 620 };
+    return { pieces, animer, ecarter, ou: () => ici.arr, finir: () => animer(1), ms: de === null ? 1000 : 620 };
   }
 
   // une petite maille par matière : de quoi préparer leurs programmes avant que l'on ouvre un premier volume

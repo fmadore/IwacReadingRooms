@@ -6,11 +6,12 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 
 ### Added
 
-- **A table to set documents aside.** *Set aside*, on a clipping or an issue, leaves it on the reading table while the reader goes and finds others. The table holds eight documents, side by side: one can compare them, look at each up close and slide to the next, sort them by date, see which keywords several of them share, and copy the list with the address of each record. The browser remembers the table; *Copy the link* shows it to someone else without changing their own. It works in the room, in the list and in the block.
+- **A table to set documents aside.** *Set aside*, on a clipping or an issue, leaves it on the reading table while the reader goes and finds others: a newspaper or an issue in hand slides a little to the side, a clipping from a bound volume leaves a photocopy. The table holds eight documents, side by side: one can compare them, look at each up close and slide to the next, sort them by date, see which keywords several of them share, and copy the list with the address of each record. The browser remembers the table; *Copy the link* shows it to someone else without changing their own. It works in the room, in the list and in the block.
 - **The list prints.** On paper, the page is the list alone, without its buttons, and each record is named by its address. Printed from *Without 3D*, a table comes out with the image of each document: a file ready for a class.
 
 ### Changed
 
+- **A page read up close is easier to read.** The eye gets used to the light, as it does over a real page: ink stands out about a third more, and in the evening the lamp yellows the paper less. Covers get half of that, so that their colours and faces stay as printed.
 - Images from the collection are cleaned up to three at a time, and each one faster: a table of eight documents is ready in half the time.
 
 ### Fixed
