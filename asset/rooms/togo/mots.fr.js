@@ -89,6 +89,7 @@ export default {
     'Ce que montrent des photographies prises sur place : l’enfilade de meubles, les étiquettes collées, les paquets ficelés, les volumes reliés, les cartons, dont l’un marqué « Doubles », les fenêtres à lames, leurs grilles, le rideau et la cour, la relieuse, la tour de volumes et l’étagère aux fiches. Les titres et les années des étiquettes et des fiches y ont été lus, sauf pour Togo-Presse : son étiquette donne les années présentes dans la collection.',
   ],
   suppose: [
+    'La courbure des dos et le décalage des cahiers à l’intérieur des volumes reliés.',
     'La salle elle-même, qui n’est le portrait d’aucun lieu et réunit en une pièce ce que montrent plusieurs photographies.',
     'La place des coupures dans leur page, et le format des journaux. La taille des coupures de Togo-Presse est calculée d’après leurs colonnes : le journal en a six par page. Les hachures tiennent la place de ce que la collection n’a pas.',
     'La presse privée pliée à la page de la coupure, et les bandes de papier qui portent le nom et la date.',

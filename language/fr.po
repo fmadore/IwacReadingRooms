@@ -31,8 +31,8 @@ msgstr "Introduction"
 msgid "Optional text between the heading and the room."
 msgstr "Texte facultatif, entre le titre et la salle."
 
-msgid "A blue slip or tab marks what is in the collection: %1$d press clippings and %2$d complete issues."
-msgstr "Un signet ou un onglet bleu marque ce qui est dans la collection : %1$d coupures de presse et %2$d numéros complets."
+msgid "A blue slip or tab marks what is in the collection: %1$s press clippings and %2$s complete issues."
+msgstr "Un signet ou un onglet bleu marque ce qui est dans la collection : %1$s coupures de presse et %2$s numéros complets."
 
 msgid "Enter the room"
 msgstr "Entrer dans la salle"

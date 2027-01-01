@@ -124,6 +124,12 @@ final class RoomPageTest extends TestCase
         self::assertSame([], $this->page->alternates($view, new SiteRepresentation('test', ''), $this->room));
     }
 
+    public function testACountIsWrittenAsItsLanguageDoes(): void
+    {
+        self::assertSame(["6\u{202f}805", '362'], array_map(fn (int $n): string => $this->page->count(new PhpRenderer('fr', self::ROUTES), $n), [6805, 362]));
+        self::assertSame('6,805', $this->page->count(new PhpRenderer('en-US', self::ROUTES), 6805));
+    }
+
     public function testTheBuiltEngineIsUsedWhenThereIsOne(): void
     {
         self::assertStringContainsString('/asset/dist/app.js', $this->page->engine(new PhpRenderer('fr', self::ROUTES)));

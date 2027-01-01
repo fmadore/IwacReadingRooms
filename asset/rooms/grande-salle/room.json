@@ -1,0 +1,16 @@
+{
+  "id": "grande-salle",
+  "title": { "fr": "Dans les rayonnages", "en": "In the Stacks" },
+  "place": { "fr": "Une grande salle pour cinq pays", "en": "One large room for five countries" },
+  "teaser": {
+    "fr": "Le 29 mars 1999, cinq journaux de trois pays racontent la même fête, mais ils ne la datent pas tous du même jour. Quelqu’un les a laissés sur un chariot, près de l’entrée.",
+    "en": "On 29 March 1999, five newspapers in three countries reported the same feast, but did not all date it to the same day. Someone has left them on a trolley, near the entrance."
+  },
+  "summary": {
+    "fr": "On marche librement dans la salle, de jour ou le soir. D’un côté, l’ordre : la presse publique et la grande presse privée de Côte d’Ivoire, du Burkina Faso et du Bénin, en volumes reliés. Au fond, tout le reste : des casiers, un comptoir et des cartons où les petits titres attendent d’être classés. Entre les deux, vingt-trois périodiques islamiques. Un repère bleu marque ce qui est dans la Collection Islam Afrique de l’Ouest : 6 686 coupures de presse sur l’islam et les musulmans, et 1 417 numéros complets.",
+    "en": "Walk around the room freely, by day or in the evening. On one side there is order: the state press and the major private press of Côte d’Ivoire, Burkina Faso and Benin, in bound volumes. At the back, everything else: pigeonholes, a counter and boxes where smaller titles are waiting to be sorted. Between the two, twenty-three Islamic periodicals. A blue marker shows what is in the Islam West Africa Collection: 6,686 press clippings about Islam and Muslims, and 1,417 complete issues."
+  },
+  "documents": { "clippings": 6686, "issues": 1417 },
+  "first": { "id": 8326, "identifier": "iwac-article-0003878" },
+  "megabytes": 16
+}

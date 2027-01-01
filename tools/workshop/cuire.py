@@ -1,14 +1,16 @@
 """De la salle assemblée aux fichiers de la page : trier, cuire la lumière, serrer.
    python cuire.py jour nuit [--essai] [--relire] [--par-source]        après python matieres.py, python salle.py et cargo build --release (dans lumiere/)
+   python cuire.py --marche   : seulement où l'on peut marcher (marche.npy), et quels arrêts sont trop loin ou trop près
+   python cuire.py --voir     : jusqu'à ce que l'on garde de la salle, et ce qu'elle pèsera ; sans lumière
    --essai      : une lumière grossière, en deux minutes. --relire : refaire les fichiers sans recalculer la lumière.
    --par-source : le soir, chaque lampe est calculée à part, en blanc, puis mêlée aux autres. On règle ensuite forces et couleurs sans rien recalculer."""
-import sys, os, json, struct, subprocess, zlib, time
+import sys, os, json, struct, subprocess, zlib, time, importlib.util
 import numpy as np
 from PIL import Image
 from geo import MATIERES, NUM, unit
 from sondes import deterrer
-from chemins import ICI, DATA, IMG, LOCAL
-W, EXE = LOCAL, os.path.join(ICI, 'lumiere', 'target', 'release', 'lumiere' + ('.exe' if os.name == 'nt' else '')); ESSAI = '--essai' in sys.argv; QUAND = [a for a in sys.argv[1:] if a in ('jour', 'nuit')]; F32 = np.float32; T0 = time.time()
+from chemins import ICI, SALLE, DATA, IMG, LOCAL, MONTAGE
+W, EXE = MONTAGE, os.path.join(ICI, 'lumiere', 'target', 'release', 'lumiere' + ('.exe' if os.name == 'nt' else '')); ESSAI = '--essai' in sys.argv; QUAND = [a for a in sys.argv[1:] if a in ('jour', 'nuit')]; F32 = np.float32; T0 = time.time()
 dire = lambda *a: print(f'{time.time() - T0:5.1f} s ', *a, flush=True)
 D = np.load(W + '/salle.npz'); J = json.load(open(W + '/salle.json', encoding='utf-8')); MJ = json.load(open(DATA + '/matieres.json')); ARR = json.load(open(DATA + '/stops.json'))
 P, N, UV, F, M, T, U, O = (D[k] for k in ('P', 'N', 'UV', 'F', 'M', 'T', 'U', 'O')); X0, X1, Z0, Z1, HAUT = J['piece']
@@ -19,22 +21,15 @@ def albedo():
     a = np.zeros((len(MATIERES), 3))
     for i, n in enumerate(MATIERES):
         q = MJ[n]; a[i] = q.get('moyenne', q['couleur'])   # moyenne : ce que renvoie une image que le calculateur ne lit pas
-        if q['image']: a[i] *= lin(np.asarray(Image.open(f"{W}/mat/{q['image']}.png").convert('RGB').resize((64, 64), Image.BOX), float) / 255).mean((0, 1))
+        if q['image']: a[i] *= lin(np.asarray(Image.open(f"{LOCAL}/mat/{q['image']}.png").convert('RGB').resize((64, 64), Image.BOX), float) / 255).mean((0, 1))
     return a * .62 + (a @ [.2126, .7152, .0722])[:, None] * .38   # les rebonds sur l'acajou et le carton ne doivent pas tout teindre en orange
 ALB = albedo(); OF = O[F[:, 0]]; hors = np.isin(M, [NUM[n] for n in ('dehors', 'tube', 'ruban', 'craie')]); genre = np.where(M == NUM['verre'], 1, np.where(M == NUM['bleu'], 2, 0)); alb = np.clip(ALB[M] * T[F].mean(1), 0, .86)
-sol_ = np.array(J['soleil']); fo, dr = J['fenetres']['fond'], J['fenetres']['droite']
-# le soir : le néon de l'entrée, froid et un peu ingrat, un autre derrière soi ; ceux du fond sont éteints, et la lampe de la table devient le but. Dehors, une lueur de rue.
-SOIR = {'entree': ((.80, .97, 1.08), 3.5), 'porte': ((.84, .98, 1.06), 1.8), 'travees': ((.86, .99, 1.02), 2.6), 'lampe': ((1.0, .62, .31), 86), 'mur': ((1.0, .64, .32), 37), 'rue': ((1.0, .70, .40), .03)}
-SOIR.update({k: (tuple(c), f) for k, (c, f) in json.loads(os.environ.get('SOIR', '{}')).items()})   # essayer un autre dosage sans toucher au fichier : SOIR='{"entree": [[0.91, 1, 0.985], 4]}'
-def sources(q, seule=None):
-    R = lambda o, u, v, n, l, c: [*o, *u, *v, *n, *l, c]; fen = lambda k, c=((.80, .93, 1.08), (.84, .93, 1.03)): [R((fo['x'][0], fo['y'][0], Z0 + .3), (fo['x'][1] - fo['x'][0], 0, 0), (0, fo['y'][1] - fo['y'][0], 0), (0, 0, 1), np.array(c[0]) * k, 1), R((X1 - .3, dr['y'][0], dr['z'][0]), (0, 0, dr['z'][1] - dr['z'][0]), (0, dr['y'][1] - dr['y'][0], 0), (-1, 0, 0), np.array(c[1]) * k, 1)]
-    lx, ly, lz = J['lampe']; lampe = lambda k, c=(1.0, .70, .38): [R((lx - 6, ly - 9.5, lz - 6), (12, 0, 0), (0, 0, 12), (0, -1, 0), np.array(c) * k, 0)]   # la lampe reste allumée en plein jour : la table est dans l'ombre de la fenêtre
-    neon = lambda z, k, c=(1.0, .93, .78): [R((-23, HAUT - 9.2, z - 61), (6, 0, 0), (0, 0, 122), (0, -1, 0), np.array(c) * k, 0)]
-    mur = lambda k, c: [R((lx - 5 * .835, ly - 13.5, lz + 5 * .55), (10 * .835, 0, -10 * .55), (0, 4, 0), (-.55, 0, -.835), np.array(c) * k, 0)]   # ce que l'ampoule envoie de côté, sous le bord de l'abat-jour : le mur et la fenêtre
-    if q == 'jour': return fen(.70) + neon(-300, 4.2) + lampe(15), np.array([1.0, .73, .46]) * 2.1   # le jour, seul le néon des travées reste allumé : elles ne voient pas la fenêtre
-    faire = {'entree': lambda c, k: neon(-60, k, c), 'porte': lambda c, k: neon(180, k, c), 'travees': lambda c, k: neon(-300, k, c), 'lampe': lambda c, k: lampe(k, c), 'mur': lambda c, k: mur(k, c), 'rue': lambda c, k: fen(k, (c, c))}
-    if seule: return faire[seule]((1, 1, 1), 1), np.zeros(3)
-    return [x for n, (c, k) in SOIR.items() for x in faire[n](c, k)], np.zeros(3)
+sol_ = np.array(J['soleil']); dr = J['fenetres']['droite']
+def reglages():
+    """Ce qui éclaire cette salle : lumieres.py, dans son dossier s'il y est."""
+    d = os.path.join(ICI, os.path.basename(SALLE).replace('-', '_'), 'lumieres.py'); q = importlib.util.spec_from_file_location('lumieres_salle', d if os.path.exists(d) else os.path.join(ICI, 'lumieres.py')); m = importlib.util.module_from_spec(q); q.loader.exec_module(m); return m
+ECL = reglages(); SOIR = ECL.SOIR; SOIR.update({k: (tuple(c), f) for k, (c, f) in json.loads(os.environ.get('SOIR', '{}')).items()})   # essayer un autre dosage sans toucher au fichier : SOIR='{"entree": [[0.91, 1, 0.985], 4]}'
+sources = lambda q, seule=None: ECL.sources(q, J, seule)
 def marche(pas=5, y0=5, y1=168):
     """Où l'on peut se tenir : pour chaque case du sol, la distance en centimètres au premier obstacle."""
     nx, nz = int((X1 - X0) / pas), int((Z1 - Z0) / pas); plein = np.zeros((nz, nx), bool); q = P[F[(OF >= 0) & ~hors]]; q = q[(q[..., 1].max(1) > y0) & (q[..., 1].min(1) < y1)]; lg = np.maximum.reduce([np.linalg.norm(q[:, i] - q[:, (i + 1) % 3], axis=1) for i in range(3)]); n = np.clip(np.ceil(lg / 3), 1, 90).astype(int)
@@ -54,6 +49,8 @@ def joignable(d, x, z):
         m = n
 PIED = joignable(LIBRE, ARR['salle']['oeil'][0], ARR['salle']['oeil'][2]); dire('on marche sur', round(PIED.sum() * 25 / 1e4, 1), 'm²')
 for k_, v_ in ARR.items(): i_, j_ = int((v_['oeil'][2] - Z0) / 5), int((v_['oeil'][0] - X0) / 5); dire('  arrêt', k_, 'à', int(LIBRE[i_, j_]), 'cm du premier obstacle', '' if PIED[i_, j_] else '— HORS DU PARCOURS')
+np.save(W + '/marche.npy', LIBRE)
+if '--marche' in sys.argv: sys.exit()
 def yeux():
     r = np.random.default_rng(1); o = []; A = {k: (np.array(v['oeil'], float), np.array(v['vise'], float)) for k, v in ARR.items()}; voir = lambda e, v, c, j: [o.append((*q, *unit(np.array(v) - q), c)) for q in [e + r.normal(0, 1, 3) * [9, 6, 9] * (i > 0) for i in range(j)]]
     for k, (e, v) in A.items(): voir(e, v, .35, 7)
@@ -61,7 +58,7 @@ def yeux():
         for b in ('salle', 'table'):
             if k == b: continue
             for t in np.linspace(.12, .88, 6): f, g = A[b]; d = unit(v - e) * (1 - t) + unit(g - f) * t; q = e * (1 - t) + f * t; voir(q, q + d, .3, 1)
-    e = 8 if '--essai' in sys.argv else 5
+    e = max(8, ECL.YEUX) if ESSAI else ECL.YEUX
     for a, i in enumerate(range(3, len(PIED), e)):   # et de partout où l'on peut marcher, dans toutes les directions
         for b, j in enumerate(range(3 + a % 2 * (e // 2), PIED.shape[1], e)):
             if PIED[i, j]: o += [(X0 + (j + .5) * 5, y, Z0 + (i + .5) * 5, 0, 0, -1, -1.1) for y in ((150,) if (a + b) % 3 else (150, 112))]
@@ -74,12 +71,12 @@ def lancer(*a):
     if RELIRE and os.path.exists(a[-1]): return
     r = subprocess.run([EXE, *map(str, a)], capture_output=True, text=True); dire(r.stderr.strip().replace('\n', ' | ')); assert r.returncode == 0
 
-# ---- 0. l'ombre étroite de ce qui touche les deux tables : leurs sommets sont trop espacés pour la dessiner
+# ---- 0. l'ombre étroite de ce qui touche les tables : leurs sommets sont trop espacés pour la dessiner
 def contacts(k=5, haut=3.2):
     """Une carte par table, k points par centimètre : d'autant plus sombre que l'objet est près du bois. Rend les places : x0, z0, x1, z1, y, puis les mêmes coins dans l'image."""
     from PIL import ImageFilter
     cartes, places = [], []
-    for x0, z0, x1, z1, y in ((-212.7, 165.3, -135.3, 286.7, 74.0), (-72.7, -556.7, 102.7, -473.3, 76.0)):
+    for x0, z0, x1, z1, y in ECL.TABLES:
         l, h = round((x1 - x0) * k), round((z1 - z0) * k); im = np.zeros((h, l), F32); q = P[F[~hors & ~np.isin(M, [NUM[n] for n in ('acajou', 'mur', 'sol')])]]
         q = q[(q[..., 1].max(1) > y - .2) & (q[..., 1].min(1) < y + haut) & (q[..., 0].max(1) > x0) & (q[..., 0].min(1) < x1) & (q[..., 2].max(1) > z0) & (q[..., 2].min(1) < z1)]; lg = np.maximum.reduce([np.linalg.norm(q[:, i] - q[:, (i + 1) % 3], axis=1) for i in range(3)]); n = np.clip(np.ceil(lg * k * 1.3), 1, 220).astype(int)
         for m in np.unique(n):
@@ -96,19 +93,27 @@ J['contacts'] = contacts()
 
 # ---- 1. ce que les caméras voient, les objets à prendre étant absents
 fixe = (OF <= 0) & ~hors; ecrire(W + '/m.bin', fixe, np.zeros((0, 6)), [], np.zeros(3), yeux()); lancer('voir', W + '/m.bin', W + '/vus.bin'); vus = np.zeros(len(F), bool); vus[fixe] = np.fromfile(W + '/vus.bin', np.uint8) > 0
-# ce qui touche une face vue, et tout ce qui ferme la pièce : sinon on voit le mur à travers le fond d'un meuble
+# ce qui touche une face vue, et tout ce qui ferme la pièce : sinon on voit le mur à travers le fond d'un meuble. Le papier des piles, lui, est trop nombreux : on n'en garde que ce qui prolonge une face vue, du même côté
 cle = np.unique(np.round(P * 20).astype(np.int64) @ np.array([1, 1 << 20, 1 << 40]), return_inverse=True)[1]; pres = np.zeros(cle.max() + 1, bool); pres[cle[F[vus]].ravel()] = True; est = lambda *l: np.isin(M, [NUM[n] for n in l])
-vus |= fixe & (est('acajou', 'mur', 'sol') | (pres[cle[F]].any(1) & est('metal', 'toile', 'cuir', 'marbre', 'carton', 'vinyle', 'imprime')))
+def prolonge(vus):
+    """Les faces cachées qui partagent une arête avec une face vue, et regardent du même côté qu'elle."""
+    K = cle[F]; a = np.sort(np.concatenate([K[:, [0, 1]], K[:, [1, 2]], K[:, [2, 0]]]), 1); a = a[:, 0].astype(np.int64) * (cle.max() + 1) + a[:, 1]; o = np.argsort(a, kind='stable'); a, f = a[o], np.tile(np.arange(len(F)), 3)[o]; n = unit(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])); q = np.zeros(len(F), bool)
+    for d in (1, 2):
+        m = a[:-d] == a[d:]; x, y = f[:-d][m], f[d:][m]
+        for s, t in ((x, y), (y, x)): q[t[vus[s] & ~vus[t] & ((n[s] * n[t]).sum(1) > .5)]] = True
+    return q
+vus |= fixe & (est('acajou', 'mur', 'sol') | (pres[cle[F]].any(1) & est('metal', 'toile', 'cuir', 'carton', 'vinyle')) | (prolonge(vus) & est('marbre', 'imprime')))
 garde = (vus | (OF > 0) | hors) & (OF >= 0) & (M != NUM['dehors']); dire('triangles gardés', garde.sum(), 'sur', len(F))
 
 # ---- 2. géométrie serrée : par matière, puis par objet
 o = np.lexsort((OF[garde], M[garde])); f = F[garde][o]; mt = M[garde][o]; vu, inv = np.unique(f.ravel(), return_index=True); ordre = vu[np.argsort(inv)]; nouv = np.full(len(P), -1); nouv[ordre] = np.arange(len(ordre)); f = nouv[f]; p, n, uv, te, us, ob = P[ordre], N[ordre], UV[ordre], T[ordre], U[ordre], O[ordre]; dire(len(p), 'sommets,', len(f), 'triangles')
+if '--voir' in sys.argv: sys.exit()
 matv = np.zeros(len(p), int); matv[f.ravel()] = np.repeat(mt, 3)
 
 # ---- 3. points à éclairer : sommets, puis murs et sol en images, puis sondes de la table
 def grille(o, u, v, n, l, h): a, b = np.meshgrid((np.arange(l) + .5) / l, (np.arange(h) + .5) / h); q = np.array(o, float) + a.ravel()[:, None] * np.array(u, float) + b.ravel()[:, None] * np.array(v, float); return np.hstack([q, np.tile(n, (len(q), 1))])
-k = 3 if ESSAI else 1; L, PR = X1 - X0, Z1 - Z0; PANS = [('sol', (X0, 0, Z0), (L, 0, 0), (0, 0, PR), (0, 1, 0), L // k, PR // k), ('plafond', (X0, HAUT, Z0), (L, 0, 0), (0, 0, PR), (0, -1, 0), L // 4, PR // 4), ('gauche', (X0, 0, Z0), (0, 0, PR), (0, HAUT, 0), (1, 0, 0), PR // 4, HAUT // 4), ('droite', (X1, 0, Z0), (0, 0, PR), (0, HAUT, 0), (-1, 0, 0), PR // 4, HAUT // 4), ('fond', (X0, 0, Z0), (L, 0, 0), (0, HAUT, 0), (0, 0, 1), L // 4, HAUT // 4), ('devant', (X0, 0, Z1), (L, 0, 0), (0, HAUT, 0), (0, 0, -1), L // 4, HAUT // 4)]
-SX, SY, SZ = [-70, -30, 10, 50, 92], [79, 92, 110, 134], [-556, -532, -508, -484, -458]; axes = np.vstack([np.eye(3), -np.eye(3)]); sondes = np.array([(x, y, z, *a) for x in SX for y in SY for z in SZ for a in axes])
+k = ECL.SOL * (3 if ESSAI else 1); L, PR = X1 - X0, Z1 - Z0; PANS = [('sol', (X0, 0, Z0), (L, 0, 0), (0, 0, PR), (0, 1, 0), L // k, PR // k), ('plafond', (X0, HAUT, Z0), (L, 0, 0), (0, 0, PR), (0, -1, 0), L // 4, PR // 4), ('gauche', (X0, 0, Z0), (0, 0, PR), (0, HAUT, 0), (1, 0, 0), PR // 4, HAUT // 4), ('droite', (X1, 0, Z0), (0, 0, PR), (0, HAUT, 0), (-1, 0, 0), PR // 4, HAUT // 4), ('fond', (X0, 0, Z0), (L, 0, 0), (0, HAUT, 0), (0, 0, 1), L // 4, HAUT // 4), ('devant', (X0, 0, Z1), (L, 0, 0), (0, HAUT, 0), (0, 0, -1), L // 4, HAUT // 4)]
+SX, SY, SZ = ECL.SONDES; axes = np.vstack([np.eye(3), -np.eye(3)]); sondes = np.array([(x, y, z, *a) for x in SX for y in SY for z in SZ for a in axes])
 pts = np.vstack([np.hstack([p, unit(n)])] + [grille(*q[1:]) for q in PANS] + [sondes]); dire(len(pts), 'points')
 adj = np.vstack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); adj = np.vstack([adj, adj[:, ::-1]]); adj = adj[(n[adj[:, 0]] * n[adj[:, 1]]).sum(1) > .86]; lg = np.linalg.norm(p[adj[:, 0]] - p[adj[:, 1]], axis=1); pa = 1 / (lg + 1.5)
 def etaler(e, bon, tours, lissage):
@@ -180,16 +185,16 @@ for q in QUAND:
         a = e[d:d + l * h].reshape(h, l, 7); d += l * h; w = (a[..., 6:] < .42).astype(float); c = a[..., :3] * w
         for _ in range(24): m = w[..., 0] == 0; c2, w2 = lisser(c), lisser(w); c[m] = (c2 / np.maximum(w2, 1e-9))[m]; w[m] = (w2[m] > 0)
         sorties[nom] = filtrer(c, *((2.4, 6) if nom != 'sol' else (1.2, 4) if ESSAI else (2.6, 9)))
-    Image.fromarray(coder(sorties['sol'] + fond)).save(f'{IMG}/lumiere-sol-{q}.webp', quality=97, method=6); l4, h4 = L // 4, HAUT // 4; pl4 = PR // 4; at = np.zeros((h4 * 3 + l4, pl4, 3)); at[:h4] = sorties['gauche']; at[h4:2 * h4] = sorties['droite']; at[2 * h4:3 * h4, :l4] = sorties['fond']; at[2 * h4:3 * h4, 100:100 + l4] = sorties['devant']; at[3 * h4:] = sorties['plafond'].transpose(1, 0, 2); Image.fromarray(coder(at + fond)).save(f'{IMG}/lumiere-murs-{q}.webp', lossless=True, quality=100, method=6)   # sans perte : en blocs, un mur lisse se couvre de carrés
+    Image.fromarray(coder(sorties['sol'] + fond)).save(f'{IMG}/lumiere-sol-{q}.webp', quality=97, method=6); l4, h4 = L // 4, HAUT // 4; pl4 = PR // 4; at = np.zeros((h4 * 3 + l4, max(pl4, 2 * l4 + 10), 3)); at[:h4, :pl4] = sorties['gauche']; at[h4:2 * h4, :pl4] = sorties['droite']; at[2 * h4:3 * h4, :l4] = sorties['fond']; at[2 * h4:3 * h4, l4 + 10:2 * l4 + 10] = sorties['devant']; at[3 * h4:, :pl4] = sorties['plafond'].transpose(1, 0, 2); Image.fromarray(coder(at + fond)).save(f'{IMG}/lumiere-murs-{q}.webp', lossless=True, quality=100, method=6)   # sans perte : en blocs, un mur lisse se couvre de carrés
     J['sondes'] = J.get('sondes', dict(x=SX, y=SY, z=SZ)); J['sondes'][q] = deterrer(e[d:, :3], (len(SX), len(SY), len(SZ)))[0]; dire(q, 'écrit :', TAIL['lumiere-' + q] // 1024, 'Ko,', os.path.getsize(f'{IMG}/lumiere-sol-{q}.webp') // 1024, '+', os.path.getsize(f'{IMG}/lumiere-murs-{q}.webp') // 1024, 'Ko')
 
 # ---- 4. fichiers de la page
 autre = json.load(open(DATA + '/salle.json', encoding='utf-8')) if os.path.exists(DATA + '/salle.json') else {}   # une seule lumière refaite : l'autre reste celle de la page, si les sommets sont les mêmes
 for q in {'jour', 'nuit'} - set(QUAND) & set(autre.get('sondes', {})): assert autre['nv'] == len(p), f'la salle a changé : recalculer aussi « {q} »'; J.setdefault('sondes', dict(x=SX, y=SY, z=SZ))[q] = autre['sondes'][q]
-org = np.array([X0 - 60, -10, Z0 - 60.0]); ech = 960 / 65535; tex = np.isin(matv, [NUM['texte'], NUM['une'], NUM['craie'], NUM['couverture']]); tl_ = np.array([MJ[MATIERES[i]]['taille'] for i in range(len(MATIERES))], float)
+org = np.array([X0 - 60, -10, Z0 - 60.0]); ech = (max(L, PR) + 60) / 65535; tex = np.isin(matv, [NUM['texte'], NUM['une'], NUM['craie'], NUM['couverture']]); tl_ = np.array([MJ[MATIERES[i]]['taille'] for i in range(len(MATIERES))], float)
 uvc = uv.astype(float); per = tl_[matv]; 
-for i in np.unique(ob * 64 + matv): k_ = (ob * 64 + matv == i) & ~tex; uvc[k_] -= np.floor(uvc[k_].min(0) / per[k_][0]) * per[k_][0] if k_.any() else 0
-eu = np.where(tex, 1 / 500, .02)[:, None]; assert uv[tex].max() < 131, 'trop de textes pour deux octets'; uq = np.clip(np.round((uvc - np.where(tex[:, None], 0, uvc.min(0))) / eu), 0, 65535) if False else np.round(uvc / eu); dire('uv de', uq.min(), 'à', uq.max()); uq = np.clip(uq, 0, 65535)
+k_ = np.flatnonzero(~tex); k_ = k_[np.argsort((ob * 64 + matv)[k_], kind='stable')]; a_ = np.flatnonzero(np.diff((ob * 64 + matv)[k_], prepend=-10)); uvc[k_] -= np.repeat(np.floor(np.minimum.reduceat(uvc[k_], a_) / per[k_[a_]]) * per[k_[a_]], np.diff([*a_, len(k_)]), 0)   # chaque objet, dans chaque matière, ramené près de zéro : un nombre entier de motifs ne se voit pas
+eu = np.where(tex, 1 / 500, .02)[:, None]; uq = np.round(uvc / eu); dire('uv de', uq.min(), 'à', uq.max()); uq = np.clip(uq, 0, (1 << 22) - 1 if uv[tex].max() >= 131 else 65535)   # au-delà de 130 textes, la place d'une case ne tient plus dans deux octets : elle en prend trois
 hw = np.maximum.accumulate(np.concatenate([[-1], f.ravel()[:-1]])); idx = (hw + 1 - f.ravel()).astype(np.int64)
 tabs = [('pos', np.round((p - org) / ech).astype(np.int32)), ('nor', np.round(oct(unit(n)) * 2047).astype(np.int32)), ('uv', uq.astype(np.int32)), ('teinte', np.clip(np.sqrt(te / 4.2) * 255 + .5, 0, 255).astype(np.uint8)), ('usure', np.clip(us * 255, 0, 255).astype(np.uint8)), ('objet', ob.astype(np.int32)), ('idx', idx.astype(np.int32)), ('marche', LIBRE.ravel()), ('yeux', YEUX.ravel())]; J['marche'] = {**MARCHE, 'corps': CORPS}
 J['tableaux'] = paquet('salle', tabs); J['nv'], J['ni'] = len(p), int(f.size); lots = []; c = np.flatnonzero(np.diff(mt, prepend=-1)); lots = [[MATIERES[mt[a]], int(a * 3), int((b - a) * 3)] for a, b in zip(c, [*c[1:], len(mt)])]; J['lots'] = lots; J['origine'] = org.tolist(); J['echelle'] = ech; J['bits'] = [B0, B1]

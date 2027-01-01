@@ -65,6 +65,12 @@ final class RoomPage
         );
     }
 
+    /** A count as each language writes it: « 6 805 », “6,805”. The space is a narrow one that no line breaks at. */
+    public function count(PhpRenderer $view, int $count): string
+    {
+        return number_format($count, 0, '', $this->language($view) === 'fr' ? "\u{202f}" : ',');
+    }
+
     /** A picture of the room: « jour » or « nuit », wide by default. */
     public function picture(PhpRenderer $view, Room $room, string $light, bool $wide = true): string
     {
@@ -107,7 +113,7 @@ final class RoomPage
         $others = [];
         foreach ($this->rooms->all() as $other) {
             if ($other->id !== $room->id) {
-                $others[] = ['title' => $other->place($lang), 'url' => $this->url($view, $site, $other)];
+                $others[] = ['id' => $other->id, 'title' => $other->place($lang), 'url' => $this->url($view, $site, $other)];
             }
         }
         return [

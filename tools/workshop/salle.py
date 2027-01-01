@@ -101,7 +101,8 @@ def togo_presse(S, coup):
                 if p == 0 and avant and a > avant[0] + 1: fantome(S, avant[0] + 1, a - 1, avant[1], avant[2], y + h)
                 T = round(r.uniform(6.0, 7.2), 2); g, col = reliure(a, r); ry = float(np.clip(r.normal(0, .034), -.06, .06)); pos = np.array([x + r.normal(0, 1.5), y + h, cz + 25 - 2.9 - 16.6 + np.clip(r.normal(-.4, 1.5), -3.4, 2.2)])
                 n_ = S.objet(g='volume', k=f'volume-togo-presse-{a}-t{t}', T=T, genre=g, teinte=[round(float(q), 4) for q in col], p=[round(float(q), 2) for q in pos], ry=round(float(ry), 4), signets=[f for f, _ in sorted(vol[a, t], key=lambda q: q[1])])
-                v = [volume(r, 42, 31, T, g, col), ecrit(etiquette_dos(T, 31, x0=-2, l=27, h=3.6), S.texte(genre='dos', lignes=['TOGO-PRESSE', f'{a}', f'{t}']))]
+                livre = volume(r, 42, 31, T, g, col, cahiers=True)
+                v = [livre, ecrit(etiquette_dos(livre, x0=-2, l=27, h=3.6), S.texte(genre='dos', lignes=['TOGO-PRESSE', f'{a}', f'{t}']))]
                 for i, (f, u) in enumerate(sorted(vol[a, t], key=lambda q: q[1])):
                     ys = T - .5 - u * (T - 1.0); s = languette(r, r.uniform(1.6, 2.2), r.uniform(3.4, 5.0), r.uniform(.8, 1.15), bas=-(ys + h - m.creux[k](x - cx) * .8) + .05, rang=i); v.append(s.teinter(r.uniform(.82, 1.12)).tr((20.6, ys, r.uniform(-10, 11)), ry=r.normal(0, .05)))
                 S.mettre(fusion(v).tr(pos, ry=ry), n_); h += T + .05; avant = (a, pos, ry)
@@ -141,9 +142,11 @@ def autres(S):
             h = 0
             for g in suite:
                 T = r.uniform(5.9, 7.6); L = r.uniform(39, 41.5)
-                if g == 'c': t = np.array(couleur(creme[r.integers(4)])) * r.uniform(.88, 1.1); v = [volume(r, L, 30, T, 'marbre', t), piece_titre(T, -L * .27, 5.4, t * .62, 'cuir', .9)]
-                else: t = np.array(couleur({'v': '#2c4736', 'm': '#6d5c64'}[g])) * r.uniform(.9, 1.1); v = [volume(r, L, 30, T, 'toile', t), piece_titre(T, -L * .30, 5.0)]
-                S.mettre(fusion(v).tr((cx + x + r.normal(0, .9), y + .6 + h, cz + 5.4 + r.normal(0, .9)), ry=r.normal(0, .028))); h += T + .03
+                teinte = creme[r.integers(4)] if g == 'c' else {'v': '#2c4736', 'm': '#6d5c64'}[g]
+                t = np.array(couleur(teinte)) * r.uniform(.88 if g == 'c' else .9, 1.1)
+                livre = volume(r, L, 30, T, 'marbre' if g == 'c' else 'toile', t)
+                piece = piece_titre(livre, -L * .27, 5.4, t * .62, 'cuir', .9) if g == 'c' else piece_titre(livre, -L * .30, 5.0)
+                S.mettre(fusion([livre, piece]).tr((cx + x + r.normal(0, .9), y + .6 + h, cz + 5.4 + r.normal(0, .9)), ry=r.normal(0, .028))); h += T + .03
     for y, x, l, h, n, liste in ((106, -22.5, 35, 34, 10, [(0, -12.6, 'jaune', ['N. ECHO', '2001']), (0, 3.4, 'jaune', ['N. ECHO', '2000']), (1, -6.4, 'jaune', ['N. ECHO', '1999']), (2, .8, 'jaune', ['N. ECHO', '1997']), (3, -13.4, 'rose', ['L’AURORE', '2000']), (5, -3.4, 'jaune', ['MOTION', '1994']), (6, 5.6, 'blanc', ['COMBAT', 'DU PEUPLE', '2001'])]),
                                  (106, 21.4, 34, 19, 6, [(0, -9.0, 'jaune', ['CARREFOUR', '2001']), (0, 6.8, 'jaune', ['CARREFOUR', '1998']), (1, -3.2, 'jaune', ['CARREFOUR', '1996']), (2, 1.9, 'jaune', ['CARREFOUR', '1997']), (3, -8.4, 'rose', ['CARREFOUR', '1992', 'à 1995'])]),
                                  (58, -21.8, 35, 24, 7, [(1, 8.8, 'jaune', ['REPORTER', '2001']), (2, -6.6, 'blanc', ['1999']), (4, -11.4, 'rose', ['REGARD', '2001']), (4, .9, 'rose', ['REGARD', '2000'])]), (58, 21.8, 34, 29, 8, [])):
@@ -182,7 +185,8 @@ def reserve(S):
                      (ramette(r), (124, 0, -101), .12), (liasse(r, 34, 28, 13, 6, 4, 4), (120, 0, -58), H - .2), (liasse(r, 33, 27, 11, 6, 4, 4), (119, 12.8, -57), H + .14)):
         if -60 < p[2] < -50: continue   # ces deux paquets ont laissé la place au présentoir
         S.mettre(q.tr(p, ry=ry + H if q.P[:, 0].max() > 17.6 and ry < 1 and ry > -1 else ry))
-    T = 8.4; t = couleur('#5d3b26'); q = alea(23); S.mettre(fusion([volume(q, 42, 31, T, 'marbre', t), piece_titre(T, -11, 5.8, '#7e2424')]).tr((112, 97.4, -240), ry=-H + .2))   # un gros volume laissé sur les cartons
+    livre = volume(alea(23), 42, 31, 8.4, 'marbre', couleur('#5d3b26'))
+    S.mettre(fusion([livre, piece_titre(livre, -11, 5.8, '#7e2424')]).tr((112, 97.4, -240), ry=-H + .2))   # un gros volume laissé sur les cartons
     rel = Relief(80, -225, 70, 80, sol=52)   # journaux jetés dans le carton ouvert
     for _ in range(4): S.mettre(draper(r, rel, 113 + r.normal(0, 3), -187 + r.normal(0, 3), r.uniform(-.6, .6), 28, 38, 1.0, 5, 6).teinter(jauni(r, .7)))
     # le long des meubles : paquets par terre

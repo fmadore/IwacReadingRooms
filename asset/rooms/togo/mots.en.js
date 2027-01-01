@@ -77,6 +77,7 @@ export default {
     'What photographs taken on site show: the row of cabinets, the labels stuck on them, the string-tied bundles, the bound volumes, the boxes, one of them marked ‘Doubles’, the louvred windows, their grilles, the curtain and the courtyard, the binding press, the tower of volumes and the shelf with paper slips. The titles and years on the labels and slips were read from them, except for Togo-Presse: its label gives the years present in the collection.',
   ],
   suppose: [
+    'The curve of the spines and the offset of the sections inside each bound volume.',
     'The room itself, which is not a portrait of any one place and brings together in a single space what several photographs show.',
     'Where the clippings sit on their page, and the size of the newspapers. The size of the Togo-Presse clippings is worked out from their columns: the newspaper has six per page. The hatching stands for what the collection does not have.',
     'The private press folded at the page of the clipping, and the paper bands bearing the name and the date.',

@@ -4,13 +4,35 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 
 ## Unreleased
 
+### Added
+
+- Follow the trolley from the entrance of Grande Salle to compare six newspapers on Tabaski in March 1999. Both the list and the drawing open *Notre Voie* alongside *Sidwaya*. The selection leaves the reader’s own table intact.
+- **A second, larger room for the other countries.** *The big room* holds the press of Côte d'Ivoire, Burkina Faso and Benin, and the Islamic periodicals of four countries: 6,686 press clippings and 1,417 issues. One half is in order: 1,138 bound volumes on three rows of steel shelving, state press and major private press first. The other half is not: 195 loose issues in pigeonholes, on tied bundles, in a box, on a counter and on a chair. The room says at its door that it exists in no city.
+- **Newspapers laid one at a time.** No pile in the big room is a block with a picture on its side. Each newspaper has its own fold, sheets, age and thickness; it rests on the one below, takes its shape, and sags where a shelf ends. Bundles tied with string rise to the ceiling, pigeonholes are packed with newspapers folded in four, someone was sorting on the counter, a sheet of kraft paper keeps the dust off a pile, and one box holds what nobody ever unrolled. No two piles are alike.
+- **Twenty-three Islamic periodicals, each on its own front.** The real cover of one issue leans on the stand of each title, in its own proportions; the others are in the pile below, under the cover of the most recent one, and in the list, year by year. An issue whose cover is not public keeps its real masthead, its number and its date; hatching holds the place of the headlines and photographs. The list says who kept them. At the end of the cabinet, facing the door, a display rack shows four more front pages, one per country.
+- **What has no paper stays on a screen.** 8,416 articles published online are counted on the screen of a desk, by title; 45 recordings from Nigeria are beside it on their discs, in a box to flick through. Each disc is the photograph the collection has of it, in its own coloured sleeve, and leads to its record.
+- **A clipping whose image is not public still has its place.** A paler tab marks it in its volume, and the volume opens at its date on what the record says: title, date, page, signature, summary.
+- **A door between the rooms.** The glass door at the back of the big room leads to the other rooms, and straight to a day in 2011 when *Togo-Presse* told of the trolley's feast in four languages. In the evening, someone is still there: the door glows.
+- **The same week, elsewhere.** A dated clipping or issue names what the other newspapers of the room printed within the same week.
+- **A kit of parts for the next rooms.** Sixty objects (bound volumes, newspapers in every state, boxes, disc sleeves, shelving, pigeonholes, chairs, a trolley, a binding press…), each with its size and its variants, and twenty *gestures*: the leaning ledger, the overflowing pigeonhole, the pile someone counted by tens, the card sleeve that keeps the place of a volume taken out. All are listed in `tools/workshop/kit/README.md`. A room places them; it never copies them.
+
 ### Changed
 
 - **Loose newspapers in the Togo room.** The papers on the chair settle into the seat and bend over its edge. In the pile and the open carton, the folds are rounded and the loose edges separate into layers.
+- Togo’s bound volumes have curved page edges and offset sections. Spine labels follow the raised bands of the binding. The light on the volumes and the open carton has been adjusted in the two views.
+- The trolley has a clearer view of both rows of bindings. Evening exposure now follows the trolley and the three Al Maoulid stands. The loading estimate and the four opening images reflect the finished room.
+- **A clipping that runs over several pages says so on its button:** *See the rest, page 3*, then *Back to page 1*. It used to read *Continued on page 3*, which looked like a caption.
+- The engine takes rooms of any size: thousands of clippings, hundreds of loose issues, several rows of shelving, windows on one side, up to forty lamps. The room in Togo works as before.
+- **No page imitates words any more, not even from afar.** Around a clipping, the rest of the page is drawn in even slanted hatching: its columns, rules and frames, but nothing that could pass for a line of print. The newsprint in the piles and pigeonholes follows the same rule, in both rooms.
+- **Blue slips are easier to see in the evening**, in both rooms.
+- **An issue taken from its pile lies among real newspapers.** The ones before and after it, on each side, now have their folds, their sheets and the edge of their own cover; they were drawn as plain blocks. In both rooms.
 
 ### Fixed
 
 - **Finding the papers on the chair.** Longer slips on the lower newspapers let readers reach an issue that was hidden below the others.
+- A missing summary or contents list can be retried from the record. In Togo a broken image or summary index no longer blocks the list. Both rooms ignore unusable reading history.
+- An issue taken from its pile showed its own cover, but the ones just before and after it stayed hatched. They now show theirs too.
+- In French, a title that had no space before its question or exclamation mark now gets one, so that the mark never starts a line. Titles in other languages are left as they are.
 
 ## 0.1.1 — 2026-12-30
 

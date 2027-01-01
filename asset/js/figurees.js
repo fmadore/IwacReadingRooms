@@ -4,11 +4,13 @@
 // passée autour du haut dit le nom et la date, comme sur un journal envoyé par la poste.
 // La règle, sur ces journaux : ce qui est imprimé et se lit est dans la collection ; ce qui est écrit à la main vient de la notice.
 
-import { tirage } from './etiquettes.js';
-import { imprimer, manchette, annoncer } from './vrais.js';
-import { combler, styleDe } from './hachures.js';
+import { tirage, toile, ligne, couper } from './etiquettes.js';
+import { imprimer, manchette, annoncer, nomEnTete, dits } from './vrais.js';
+import { combler, hacher, styleDe } from './hachures.js';
 import { tracer, longueur } from './ecriture.js';
-import { dateLongue } from './modele.js';
+import { dateLongue, uneDe } from './modele.js';
+import { absente } from './images.js';
+import { reglages } from './adresses.js';
 import { LIEU } from './lieu.js';
 
 const PAPIERS = ['#d9d0ba', '#dcd5c3', '#d3c8ae', '#d6cdb5', '#dad2bf'], BLEU = '#2347a8';
@@ -29,6 +31,99 @@ export function premierePage(x, L, H, nom, date, rnd, logo = null) {
   const y = manchette(x, L, k, nom, logo, date) + 0.6 * k;
   combler(x, { x: m, y, l: L - 2 * m, h: H - y - 1.2 * k }, k, rnd, nom, { une: true });
   vieillir(x, L, H, k, rnd);
+}
+
+/** Le haut d'une première page dont l'image n'est pas publique : le vrai logo du journal, puis des hachures. Ni date ni titre : plusieurs numéros la partagent. */
+export function teteDeJournal(x, L, H, nom, logo, rnd) {
+  const k = L / LIEU.format.l, m = 1.4 * k, l = L - 2 * m;
+  papier(x, L, H, rnd);
+  let y = 1.2 * k;
+  if (logo) { const q = Math.min(l / logo.width, (8 * k) / logo.height), a = logo.width * q, h = logo.height * q; imprimer(x, logo, (L - a) / 2, y, a, h); y += h; } else if (nom) { nomEnTete(x, L, k, nom); y = 5 * k; }
+  y += 0.5 * k; x.fillStyle = 'rgba(24,22,26,.92)'; x.fillRect(m, y, l, Math.max(1, 0.1 * k)); y += 0.9 * k;
+  combler(x, { x: m, y, l, h: H - y - 1.2 * k }, k, rnd, nom, { une: true });
+  vieillir(x, L, H, k, rnd);
+}
+
+// ---------------------------------------------------------------- ce dont l'image n'est pas publique
+
+/** Une fiche de bristol, en centimètres. Elle dit ce que dit la notice, dans la typographie de la page : on ne la prend jamais pour une coupure. */
+export const FICHE = { l: 21, h: 14.8 };
+const PALE = '#96b2dc', ENCRE = '#1b191c', brun = (a) => `rgba(66,54,38,${a})`; // PALE : le bleu des signets qui mènent à une fiche
+
+/** Où elle se pose sur une page de l × h, et de combien elle est de travers (en radians, vers la gauche). */
+export function placeFiche(c, l, h) {
+  const r = tirage(Number(c.id) * 19 + 3), jeu = l - FICHE.l;
+  return { x: jeu * (0.5 + 0.3 * (r() - 0.5)), y: h * 0.34 + 2.2 * (r() - 0.5), ...FICHE, biais: (0.016 + 0.034 * r()) * (r() < 0.5 ? -1 : 1) };
+}
+/** Un texte en lignes, au plus gros corps qui tient dans ce rectangle. L'éwé et le kabyè ont des lettres que Besley n'a pas ; l'arabe se lit de droite à gauche. */
+function composer(x, texte, langue, l, h, gros, petit) {
+  const police = ['Français', 'Anglais'].includes(langue) ? '"Besley"' : 'Cambria, "Noto Serif", "Times New Roman", serif';
+  for (let k = gros; ; k = Math.max(petit, k * 0.96)) {
+    x.font = `800 ${k}px ${police}`;
+    const max = Math.floor(h / (k * 1.2)), L = couper(x, texte, l, k > petit ? 99 : max);
+    if (L.length <= max || k <= petit) return { L, k, droite: langue === 'Arabe' };
+  }
+}
+/** Ce que l'on dit au milieu des hachures : sur un papier à part, collé dessus. Rend la place prise. */
+function dire(x, texte, px, py, k, fond, corps = 0.6) {
+  x.font = `600 ${corps * k}px "Public Sans"`;
+  const l = x.measureText(texte).width + 1.1 * k, h = corps * 2.15 * k;
+  x.fillStyle = fond; x.fillRect(px, py, l, h); x.fillStyle = ENCRE; x.textAlign = 'left'; x.fillText(texte, px + 0.55 * k, py + h / 2 + corps * 0.35 * k);
+}
+
+/** La fiche d'une coupure : le journal et la date, le titre, qui signe et à quelle page, ce qui manque, et qui garde le journal. */
+export function ficheCarton(x, L, H, c) {
+  const k = L / FICHE.l, r = tirage(Number(c.id) * 7 + 3), T = dits().carton, m = 1.35 * k, l = L - 2 * m, fond = ['#ede5d1', '#efe8d7', '#e9e0ca'][Math.floor(r() * 3)];
+  x.save(); x.fillStyle = fond; x.fillRect(-9, -9, L + 18, H + 18);
+  // la pâte du bristol : des fibres et de petits points
+  x.lineWidth = Math.max(0.6, 0.022 * k);
+  for (let i = 0; i < 260; i++) { const X = r() * L, Y = r() * H, a = r() * 6.3, d = (0.1 + 0.4 * r()) * k; x.strokeStyle = r() < 0.55 ? 'rgba(255,252,242,.34)' : brun(0.09); x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + Math.cos(a) * d * 0.6, Y + Math.sin(a) * d * 0.4, X + Math.cos(a) * d, Y + Math.sin(a) * d); x.stroke(); }
+  // la tête est du bleu pâle de son signet : c'est à cela qu'on la reconnaît dans un volume
+  x.fillStyle = PALE; x.fillRect(-9, -9, L + 18, 0.66 * k + 9); x.fillStyle = 'rgba(40,58,104,.34)'; x.fillRect(-9, 0.62 * k, L + 18, Math.max(1, 0.05 * k));
+  x.textBaseline = 'alphabetic'; x.fillStyle = ENCRE;
+  const date = T.date(c.date), nom = c.titre?.nom || c.j;
+  x.font = `600 ${0.72 * k}px "Fira Sans Condensed"`; const large = Math.min(l * 0.56, x.measureText(date).width);
+  ligne(x, date, L - m, 2.12 * k, large + 1, 0.72 * k, 'Fira Sans Condensed', { aligne: 'right' });
+  ligne(x, nom, m, 2.12 * k, l - large - 0.9 * k, 0.92 * k, 'Fira Sans Condensed', { aligne: 'left' });
+  x.fillStyle = brun(0.62); x.fillRect(m, 2.6 * k, l, Math.max(1, 0.045 * k));
+  // le titre prend la place qu'il lui faut ; le reste suit
+  const { L: lignes, k: corps, droite } = composer(x, c.t, c.l, l, 5.7 * k, 1.22 * k, 0.62 * k);
+  x.fillStyle = ENCRE; x.textAlign = droite ? 'right' : 'left'; x.direction = droite ? 'rtl' : 'ltr';
+  let y = 3.05 * k + corps; for (const t of lignes) { x.fillText(t, droite ? L - m : m, y); y += corps * 1.2; }
+  x.direction = 'ltr';
+  const signe = [c.a.join(', '), c.p?.length ? T.page(c.p) : ''].filter(Boolean).join('   ·   ');
+  if (signe) { x.fillStyle = brun(0.95); ligne(x, signe, m, y - corps * 0.2 + 0.72 * k, l, 0.68 * k, 'Source Serif 4', { graisse: 400, aligne: 'left' }); }
+  const bande = { x: m, y: 10.25 * k, l, h: 1.95 * k }; hacher(x, bande, k, 0.2); dire(x, T.absente, m + 0.6 * k, bande.y + 0.33 * k, k, fond);
+  x.fillStyle = brun(0.92); if (c.source) ligne(x, T.gardien(c.source), m, 13.05 * k, l * 0.7, 0.5 * k, 'Public Sans', { graisse: 500, aligne: 'left' });
+  x.fillStyle = brun(0.66); ligne(x, c.f, L - m, 13.05 * k, l * 0.28, 0.46 * k, 'Fira Sans Condensed', { aligne: 'right' });
+  // le trou de la tringle, comme aux fiches d'un catalogue
+  const X = L / 2, Y = 13.95 * k, R = 0.33 * k, g = x.createLinearGradient(0, Y - R, 0, Y + R); g.addColorStop(0, '#4f4636'); g.addColorStop(0.55, '#8c8068'); g.addColorStop(1, '#a89b80');
+  x.fillStyle = 'rgba(255,253,244,.7)'; x.beginPath(); x.arc(X, Y + 0.035 * k, R + 0.03 * k, 0, 6.3); x.fill(); x.fillStyle = g; x.beginPath(); x.arc(X, Y, R, 0, 6.3); x.fill();
+  // les bords, là où les doigts la prennent
+  for (const [a, b, d, e] of [[0, 0, 0, 0.9 * k], [0, H, 0, H - 1.1 * k], [L, 0, L - 0.9 * k, 0], [0, 0, 0.9 * k, 0]]) { const q = x.createLinearGradient(a, b, d, e); q.addColorStop(0, `rgba(120,92,54,${0.13 + 0.1 * r()})`); q.addColorStop(1, 'rgba(120,92,54,0)'); x.fillStyle = q; x.fillRect(-9, -9, L + 18, H + 18); }
+  x.restore();
+}
+/** Un journal en vrac dont la page n'est pas publique, et sa fiche posée dessus. La page est celle que l'on voyait dans la salle (maquette : laquelle). */
+export function pageEtFiche(x, L, H, c, logo) {
+  const k = L / LIEU.format.l, P = placeFiche(c, LIEU.format.l, LIEU.format.h), [t, q] = toile(Math.round(P.l * k), Math.round(P.h * k));
+  teteDeJournal(x, L, H, c.titre.nom, logo, tirage((c.exemplaire?.maquette ?? Number(c.id)) * 7 + 3)); ficheCarton(q, t.width, t.height, c);
+  x.save(); x.translate((P.x + P.l / 2) * k, (P.y + P.h / 2) * k); x.rotate(-P.biais); x.shadowColor = 'rgba(34,24,12,.62)'; x.shadowBlur = 0.7 * k; x.shadowOffsetY = 0.22 * k; x.drawImage(t, -t.width / 2, -t.height / 2); x.restore();
+  return P;
+}
+
+/** La face d'un numéro entier dont on n'a pas la couverture, ou pas encore : son titre, vrai logo ou lettres composées, son numéro et sa date ; puis des hachures. */
+export function numeroCompose(x, L, H, n, logo) {
+  const k = L / n.titre.l, m = 1.3 * k, l = L - 2 * m, r = tirage(Number(n.id) * 7 + 3), T = dits().carton, fond = ['#e4dac2', '#ddd1b6', '#e8dfca', '#d8ccb0', '#e2d6ba'][Math.floor(r() * 5)];
+  x.save(); x.fillStyle = fond; x.fillRect(-9, -9, L + 18, H + 18); x.textBaseline = 'alphabetic';
+  let y = 1.3 * k;
+  if (logo) { const q = Math.min(l / logo.width, (6 * k) / logo.height), h = logo.height * q; imprimer(x, logo, (L - logo.width * q) / 2, y, logo.width * q, h); y += h; } else { x.fillStyle = ENCRE; const { L: lignes, k: corps } = composer(x, n.titre.nom.toUpperCase(), 'Français', l, 5 * k, 3.4 * k, 1.1 * k); x.textAlign = 'center'; y += corps * 0.85; for (const t of lignes) { x.fillText(t, L / 2, y); y += corps * 1.12; } y -= corps * 0.8; }
+  x.fillStyle = ENCRE; x.fillRect(m, y + 0.55 * k, l, Math.max(1, 0.1 * k)); x.fillRect(m, y + 1.85 * k, l, Math.max(1, 0.04 * k));
+  ligne(x, [n.n ? `N° ${n.n}` : '', dateLongue(n.date)].filter(Boolean).join('   ·   '), L / 2, y + 1.47 * k, l, 0.78 * k, 'Fira Sans Condensed'); y += 2.5 * k;
+  combler(x, { x: m, y, l, h: H - y - 1.3 * k }, k, r, n.titre.nom, { une: true, titres: true, ton: 0.17 });
+  const dit = n.couverture === false ? T.couverture : absente(uneDe(n)) ? reglages.missing[0] : '';
+  if (dit) { x.save(); x.shadowColor = 'rgba(34,24,12,.45)'; x.shadowBlur = 0.4 * k; x.shadowOffsetY = 0.12 * k; const corps = Math.min(0.62, (n.titre.l - 5) / 18); x.font = `600 ${corps * k}px "Public Sans"`; dire(x, dit, (L - x.measureText(dit).width) / 2 - 0.55 * k, H * 0.62, k, '#f4efe3', corps); x.restore(); }
+  vieillir(x, L, H, k, r);
+  x.restore();
 }
 
 // ---------------------------------------------------------------- un numéro en vrac, plié à la page de sa coupure

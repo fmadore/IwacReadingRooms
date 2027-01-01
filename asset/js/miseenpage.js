@@ -33,15 +33,18 @@ function ranger(P, haut, bas, r) {
   }
   // à la une, ce qui prend toute la largeur vient sous le titre du journal ; ailleurs, le reste de la page peut être au-dessus
   const reste = bas - q.bas, saut = reste < 5 || (haut === LIEU.page.une && q.S.some((p) => p.n === LIEU.page.n)) || r() < 0.45 ? 0 : reste * (0.25 + 0.6 * r());
-  return q.S.map(({ i, n, y, l, ...p }) => ({ ...p, l, y: y + saut, x: LIEU.page.marge + i * LIEU.page.col + (n * LIEU.page.col - LIEU.page.g - l) / 2 }));
+  // un peu plus large que ses colonnes, elle ne mord pas pour autant sur la marge
+  const { l: large, marge, col, g } = LIEU.page, cadrer = (x, l) => Math.max(marge - 0.05, Math.min(large - marge + 0.05 - l, x));
+  return q.S.map(({ i, n, y, l, ...p }) => ({ ...p, l, y: y + saut, x: cadrer(marge + i * col + (n * col - g - l) / 2, l) }));
 }
 
-/** Ce que la collection a de la page n du journal, le jour d'une coupure : [{ c, k, x, y, l, h }], en centimètres. n = 0 : la page n'est pas connue, la coupure y est seule. */
-export function pageDuJour(c, n) {
-  const garde = (c.volume.pages ||= new Map()), cle = n ? `${c.d}/${n}` : c.f;
+/** Ce que la collection a de la page n du journal, le jour d'une coupure : [{ c, k, x, y, l, h }], en centimètres.
+ *  n = 0 : la page n'est pas connue. La coupure y est seule, et si elle a plusieurs morceaux, chacun a la sienne : o dit laquelle de ses ouvertures. */
+export function pageDuJour(c, n, o = 0) {
+  const garde = (c.volume.pages ||= new Map()), cle = n ? `${c.d}/${n}` : `${c.f}/${o}`;
   if (!garde.has(cle)) {
-    const P = (n ? c.memeJour : [c]).flatMap((q) => q.m.filter(([k]) => pageDe(q, k) === n).map(([k, l, h]) => ({ c: q, k, l, h, n: colonnesDe(l) })));
-    garde.set(cle, ranger(P, n === 1 ? LIEU.page.une : LIEU.page.haut, LIEU.page.bas, hasard(graine(c, n))));
+    const P = (n ? c.memeJour.flatMap((q) => q.m.filter(([k]) => pageDe(q, k) === n).map((m) => [q, m])) : ouvertures(c)[o].m.map((m) => [c, m])).map(([q, [k, l, h]]) => ({ c: q, k, l, h, n: colonnesDe(l) }));
+    garde.set(cle, ranger(P, n === 1 ? LIEU.page.une : LIEU.page.haut, LIEU.page.bas, hasard(graine(c, n, o))));
   }
   return garde.get(cle);
 }
@@ -51,4 +54,4 @@ export function voisinesDePage(c, o = 0) {
   return !c.volume || !n ? [] : [...new Set((n === 1 ? [1] : [n - (n % 2), n | 1]).flatMap((p) => pageDuJour(c, p).map((q) => q.c)))].filter((q) => q !== c);
 }
 /** Un nombre propre à une page : elle garde ainsi la même maquette. */
-export const graine = (c, n) => (c.date.t / 864e5) * 37 + n * 101 + (n ? 0 : Number(c.id));
+export const graine = (c, n, o = 0) => (c.date.t / 864e5) * 37 + n * 101 + (n ? 0 : Number(c.id) + o * 211);

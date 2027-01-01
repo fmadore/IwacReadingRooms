@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from geo import NUM, unit
-from objets import coque
+from objets import coque, etiquette_dos, volume
 
 
 class Papier(unittest.TestCase):
@@ -16,6 +16,21 @@ class Papier(unittest.TestCase):
 
     def journal(self, graine=1):
         return coque(*self.args, feuillets=np.random.default_rng(graine))
+
+    def test_etiquette_suit_les_nerfs(self):
+        v = volume(np.random.default_rng(42), genre='cuir', cahiers=True)
+        a = etiquette_dos(v)
+        np.testing.assert_allclose(a.UV.min(axis=0), [0, 0], atol=1e-6)
+        np.testing.assert_allclose(a.UV.max(axis=0), [1, 1], atol=1e-6)
+        # Les nerfs soulèvent aussi les points en hauteur. Mesurer à la hauteur du papier.
+        x, y, z = a.P.T
+        for profil in v.dos:
+            abscisse = profil[0, 0]
+            if x.min() < abscisse < x.max():
+                ligne = np.isclose(x, abscisse)
+                self.assertTrue(ligne.any())
+                surface = np.interp(y[ligne], profil[:, 1], profil[:, 2])
+                np.testing.assert_allclose(z[ligne] - surface, .06, atol=1e-5)
 
     def test_seule_la_tranche_change(self):
         simple, plie = coque(*self.args), self.journal()

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dans les rayonnages – Une grande salle pour cinq pays · Collection Islam Afrique de l’Ouest</title>
+<meta name="robots" content="noindex">
+<link rel="preload" href="/modules/IwacReadingRooms/asset/fonts/besley-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/modules/IwacReadingRooms/asset/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/modules/IwacReadingRooms/asset/css/room.css?v=0.0.0">
+<style>
+.apercu {
+    --jour: url("/modules/IwacReadingRooms/asset/rooms/grande-salle/img/apercu-jour.webp?v=0.0.0");
+    --jour-large: url("/modules/IwacReadingRooms/asset/rooms/grande-salle/img/apercu-jour-large.webp?v=0.0.0");
+    --nuit: url("/modules/IwacReadingRooms/asset/rooms/grande-salle/img/apercu-nuit.webp?v=0.0.0");
+    --nuit-large: url("/modules/IwacReadingRooms/asset/rooms/grande-salle/img/apercu-nuit-large.webp?v=0.0.0");
+}
+</style>
+<noscript><style>.fiche { visibility: visible !important; transform: none !important; } #premier-mot { display: none; }</style></noscript>
+<script>
+// The IWAC theme keeps a reader's choice of light or dark in this browser. Follow it before anything is painted, and from
+// here on: another tab, or the page around the frame, may change it while the engine is still loading.
+{
+    const key = 'iwac-theme-preference', root = document.documentElement;
+    const follow = (theme) => { if (theme === 'light' || theme === 'dark') root.dataset.theme = theme; else delete root.dataset.theme; };
+    try { follow(localStorage.getItem(key)); } catch { /* the system's preference then decides */ }
+    addEventListener('storage', (event) => { if (event.key === key) follow(event.newValue); });
+}
+</script>
+<script type="application/json" id="settings">{"lang":"fr","room":"grande-salle","assets":"/modules/IwacReadingRooms/asset/","version":"0.0.0","images":"omeka","files":"https://islam.zmo.de/files/","iiif":"https://islam.zmo.de/iiif/3/","records":"https://islam.zmo.de/afrique_ouest/item/","recordKey":"identifier","home":"/s/afrique_ouest","page":"/s/afrique_ouest/salle-de-lecture/grande-salle","search":"https://islam.zmo.de/afrique_ouest/recherche","rooms":[{"id":"togo","title":"Une salle de lecture au Togo","url":"/s/afrique_ouest/salle-de-lecture/togo"}],"embedded":true,"list":false}</script>
+<script type="module" src="/modules/IwacReadingRooms/asset/js/app.js?v=0.0.0" onerror="document.getElementById('app').classList.add('liste')"></script>
+</head>
+<body>
+<main class="app" id="app" data-arret="salle">
+<header class="tete">
+<h1 class="visuel">Dans les rayonnages</h1>
+<p class="lieu">Une grande salle pour cinq pays</p>
+</header>
+<div class="corps">
+<section class="salle"><div class="apercu"></div></section>
+<section class="fiche"><div class="contenu">
+<p class="chapo">On marche librement dans la salle, de jour ou le soir. D’un côté, l’ordre : la presse publique et la grande presse privée de Côte d’Ivoire, du Burkina Faso et du Bénin, en volumes reliés. Au fond, tout le reste : des casiers, un comptoir et des cartons où les petits titres attendent d’être classés. Entre les deux, vingt-trois périodiques islamiques. Un repère bleu marque ce qui est dans la Collection Islam Afrique de l’Ouest : 6 686 coupures de presse sur l’islam et les musulmans, et 1 417 numéros complets.</p>
+<p id="premier-mot">La visite n’a pas pu commencer. Rechargez la page pour réessayer.</p>
+<noscript><p>Cette salle a besoin de JavaScript.</p></noscript>
+<p><a href="/s/afrique_ouest" target="_top">Collection Islam Afrique de l’Ouest</a></p>
+</div></section>
+</div>
+</main>
+</body>
+</html>

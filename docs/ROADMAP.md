@@ -1,67 +1,55 @@
 # IWAC Reading Rooms roadmap
 
-**Recommendation** — Polish the Togo room before building another. Protect access to the records first. Then
-work on the few places where a reader chooses what to open. A useful visual test is whether a newcomer
-can find a loose newspaper, recognise a blue slip in either light and explain why some pages are hatched.
+**Current priority · Grande Salle**
+Start at the trolley. Can a reader explain why two newspapers published on Monday 29 March 1999
+give different days for Tabaski? The answer takes them from Côte d’Ivoire to Burkina Faso and Benin.
+The new [room](../asset/rooms/grande-salle/) is an imagined setting for real collection records.
+The [Togo room](../asset/rooms/togo/) remains a separate, photograph-informed study.
 
-![Togo by day, with sunlight across the first cabinet and open carton](../asset/rooms/togo/img/apercu-jour-large.webp)
+![Grande Salle by day, from the entrance](../asset/rooms/grande-salle/img/apercu-jour-large.webp)
 
-*The strongest composition is already here. The sun picks out an open carton, the chair interrupts the row of
-cabinets, and the window gives the aisle depth. By [evening](../asset/rooms/togo/img/apercu-nuit-large.webp)
-the reading lamp becomes the destination.*
+## What is on main
 
-## Current state
+| Room | Holdings and access | Visual changes |
+|---|---|---|
+| Grande Salle | 6,686 clippings, 1,417 issues, an index of 8,416 online articles and 45 recordings. Details load by title. | The entrance leads to a six-newspaper comparison. A lower camera target clears the captions. Four new previews and corrected evening exposures cover the trolley and three periodical stands. |
+| Togo | 329 clippings and 21 issues. A missing image or summary index can be retried from the record. | Separate folded edges, a curved page block, offset sections and labels that follow the raised bands. Both lights have been recomputed. |
 
-**Audited** — Clean `main` at `ab50e1d`, level with origin. [Release 0.1.1](https://github.com/fmadore/IwacReadingRooms/releases/tag/v0.1.1)
-shipped on 30 December 2026. This is a focused review of the visitor experience, assets, lighting, room data
-and Omeka integration. The priorities and effort estimates below are proposals.
+The large room’s drawing assets total **12,966,755 bytes by day** and **12,804,093 bytes in the evening**.
+The public estimate of **16 MB** allows for the catalogue, engine and fonts. These are file sizes.
+Network compression, scans fetched on demand and texture memory need separate measurements.
 
-The module is ready for a reader pilot. Administrators can add a page block or link to a room in French or English.
-There is one room. It contains **329 clippings** (302 from *Togo-Presse*, 27 from the private press) and **21 issues**
-(15 of *Le Rendez-Vous*, six of *Le Pacific*). The room shows covers and contents for issues. The full issue opens
-through its collection record. The list, eight-place table, sharing, print, date sorting and two-document comparison
-already work. Preserve them through the visual changes.
+## Next checks in Grande Salle
 
-| Order | Work | Indicative effort | Decision to move on |
-|---|---|---|---|
-| 1 | Keep the list available after partial failures | 1–2 days | A missing optional file or invalid history no longer blocks records |
-| 2 | Clear the first view and establish visual checks | 2–3 days | Readers can open a marked object at all three sizes |
-| 3 | Refine one cabinet, the chair and the two boxes, then rebake both lights | 4–7 days | Matched views show clearer choices without a reading or loading regression |
-| 4 | Pilot one teaching table and improve comparison links | 1–3 days | The same two articles lead in both modes and languages |
-| 5 | Test another place with one bay | Scope after curator review | Provenance, a different filing practice and a working list are established |
+| Order | Work | Evidence to collect |
+|---|---|---|
+| 1 | Try the entrance, trolley and reading table with first-time readers in French and English. | In 30 seconds, can they find the trolley and distinguish the two dates? Repeat without 3D. Check Back and a previously saved table. |
+| 2 | Inspect the three shelving aisles, the display cabinet and the darkest pigeonholes at dusk. | Match day and evening views at 1280 × 800, 800 × 600 and 390 × 844. Confirm blue slips stay visible and the lightest covers keep their detail. |
+| 3 | Study the spines at arm’s length. Check the tray lip against *La Nation* and the crease where each pile meets a divider. | Compare one workshop bay in Blender and in the browser. Preserve the location of every record, public or restricted. Evaluate triangle count and texture memory before extending the change across 1,138 volumes. |
+| 4 | Measure a cold start on a physical phone with a slow connection. | Record first usable list and first controllable frame separately. Check that opening one title fetches only its own details. Recover from an interrupted image request in place. |
+| 5 | Test the back door and the Togo link with a class. | Follow one feast across places and languages, then return. Record which titles readers can find again, whether the fictional setting is clear and whether the two personal tables remain separate. |
 
-Effort assumes one developer familiar with the workshop. Curatorial review, user sessions and a new room’s
-document preparation are separate. The teaching table can be tried immediately with the link below.
+## Trolley route
+
+Both the list and the drawing offer the same route from the entrance. The trolley groups a Friday
+announcement with five Monday reports. The shared table opens *Notre Voie* beside *Sidwaya*.
+The first says Saturday, the other Sunday. *La Nation* reports both days. A clipping without a public
+scan stays in the comparison with its metadata. The personal table changes only if the reader adopts
+the selection. Check the [evening entrance](../asset/rooms/grande-salle/img/apercu-nuit-large.webp)
+after moving the trolley or changing the light.
 
 ## 1 · Keep the visit open
 
-### Separate essential data from optional files
+**Implemented** — An unreadable history is ignored. Optional Togo indexes can be retried while keeping the
+record available. In Grande Salle readers can retry a summary or contents list on the open record.
+Keep testing links, the table and the drawing with interrupted requests. Check the standalone edition
+separately before release.
 
-**Checked** — In the built French `?list=1` fixture, blocking either `summaries.fr.json` or `sources.json` alone
-reduced the 18 links in `#contenu` to zero. Both requests share the same startup failure path as the document
-catalogue in [app.js](../asset/js/app.js#L695). Reloading keeps failing while that file is unavailable.
+## 2 · Togo · Make the first action easier to see
 
-- Keep clippings, issues and pile membership required. Let missing summaries use the existing empty map in
-  [modele.js](../asset/js/modele.js#L86). Distinguish a temporary outage from a record with no summary.
-- With no image index, retain titles, dates, table and record links. Offer a retry next to the affected image.
-  Explicitly skip unavailable scans in Omeka mode. An empty map alone would send
-  [images.js](../asset/js/images.js#L51) looking for local WebPs that only the standalone edition carries.
-- Add FR/EN browser cases for each failed request, including a direct document link and a shared table.
-  Recovery must retain the current document and the reader’s own table. **Risk** is medium because the
-  drawing, list and standalone edition share image handling.
-
-### Validate saved history before reading it
-
-**Checked** — With a fresh browser profile, storing `{}` under the room’s `-parcours` key left zero links in
-the English list, even after reloading. The same value under `-table` left all 18 links intact. This is an edge
-case involving valid JSON with an unexpected shape. Normal visits write an array.
-
-Guard [the history read](../asset/js/app.js#L700) with `Array.isArray` as
-[the table already does](../asset/js/decote.js#L48). Keep only valid clipping and issue keys. Ignore malformed
-history without clearing anything else. Add a reload test with a valid saved table. **Effort** is under an hour
-and risk is low.
-
-## 2 · Make the first action easier to see
+The remaining sections retain the Togo audit and its test scenarios as a baseline for comparison.
+Since that review, both lights have been recomputed, the drawing now weighs 5,755,098 bytes by day and
+5,743,129 in the evening, and the chair, carton, page blocks and spine labels have had a first pass.
 
 **Checked** — At 800 × 600 the French welcome panel hides most of the sunlit carton and the movement buttons
 sit over the magazine stand. At 390 × 844 with touch, the arrows overlap the front of the folder box and most
@@ -84,14 +72,14 @@ by touch, pointer and keyboard or list. Include both languages, reduced motion a
 first-time readers to find a loose paper without pointing to the chair. Aim for four finding one unaided within
 30 seconds and explaining what blue means. Record the first mistaken tap, with consent and without site tracking.
 
-## 3 · Give the paper more weight and tune the light
+## 3 · Togo · Give the paper more weight and tune the light
 
 ### What the photographs suggest
 
 All 22 supplied photographs were reviewed privately. The September 2021 groups most closely match details
 already described in [the room’s account of its sources](../asset/rooms/togo/mots.en.js#L70). Visual resemblance
 alone cannot verify a location. Confirm each group with the curator before modelling new objects. Keep the
-originals, location details and any identifying labels out of the repository.
+local originals in the ignored `tools/workshop/local/photos/` folder. Keep location details and identifying labels out of Git.
 
 | Reference group | What to look at | Proposed change |
 |---|---|---|
@@ -165,7 +153,7 @@ Prioritise silhouettes near the camera and reuse materials elsewhere.
   review images. The [drawing tests](../tests/browser/room.spec.mjs#L304) catch blank frames by file size.
   They cannot tell whether a label is obscured or the lamp has washed out a page. Keep human review for these.
 
-## 4 · Turn one issue into a teaching table
+## 4 · Togo · Turn one issue into a teaching table
 
 **Start with a question.** How did one edition of *Togo-Presse* cover the same day across languages?
 On 28 September 2015 the room has seven clippings, four in French and one each in English, Ewé and Kabyè.
@@ -199,21 +187,9 @@ the same link can be opened in either mode and should start the comparison just 
 | A reader wants to check a curved column or follow a continuation | Offer a direct route from close-up to the existing flat scans in the list and back to the same line. Start with `iwac-article-0008747`. Of 329 clippings, 76 have more than one scanned piece. | 2–3 days. Preserve position, companion and table across the switch. Show every piece in order. Never substitute unverified OCR. |
 | A researcher wants to cite the table | Add a structured download under the existing copy/share disclosure, using record identifiers, dates, titles, pages where known and resolved record links. | 1–2 days. Verify accents, missing authors, order and links with and without IWAC-SEO. Keep scans and generated summaries out of the export. |
 
-## 5 · Decide whether a second room earns its place
-
-Choose one confirmed location and one practice that changes how readers encounter documents. A promising
-study is the difference between selecting a dated folder from upright binders and lifting a paper from a pile.
-Confirm the location, holdings, rights and filing practice first. Prototype one bay with a small set of real
-records, a matching list and one complete journey from object to record and back.
-
-The [room guide](ROOMS.md#what-the-engine-still-assumes) already flags quarterly bindings, the wall light map,
-aisle wear and table sampling heights. Move only the assumptions the pilot actually breaks into the room
-definition and the corresponding workshop inputs. Keep room names out of the engine. Require tests for both
-rooms, links between them, independent saved tables and an unchanged Togo comparison before expanding the bay.
-
 ## Release checklist
 
-- Run `npm run verify`. After changing room assets, run `node tools/weights.mjs togo` and regenerate
+- Run `npm run verify`. After changing room assets, run `node tools/weights.mjs <room>` and regenerate
   previews before verification. Review every stop in both lights. Recheck the entrance, table and comparison
   at 1280 × 800, 800 × 600 and 390 × 844 plus a real phone in landscape.
 - Keep the list, print and no-WebGL route usable with keyboard and a screen reader. Check French and English,
@@ -221,7 +197,7 @@ rooms, links between them, independent saved tables and an unchanged Togo compar
 - For Omeka changes, regenerate fixtures and translations as applicable. Run PHP tests, coding checks,
   PHPStan, the disposable Omeka rendering test and both theme checks. Record visitor-visible changes in the changelog.
 
-## Evidence and limits
+## Original Togo audit · evidence and limits
 
 **Checks run** — Local ESLint, theme token guard, 31 JavaScript tests, build, 19 PHP tests (105 assertions)
 and PHP coding checks passed. The first browser run passed 58 of 59. WebKit timed out reading the canvas

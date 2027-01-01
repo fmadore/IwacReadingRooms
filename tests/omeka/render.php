@@ -246,6 +246,12 @@ $expect("the engine is told of the collection's public site, for want of its rec
 $expect("the engine is told where its files are: {$assets}/", ($told['assets'] ?? '') === "{$assets}/");
 $expect('the engine is told the version in module.ini', ($told['version'] ?? '') === parse_ini_file("{$module}/config/module.ini")['version']);
 $expect('the room does not open as a list unasked', ($told['list'] ?? null) === false);
+$expect('the English list links to Grande Salle', in_array('/s/westafrica/reading-room/grande-salle', array_column($told['rooms'], 'url'), true));
+$large = $settings($page('/s/afrique_ouest/salle-de-lecture/grande-salle?list=1', 200, [
+    '<html lang="fr">', 'Dans les rayonnages – Une grande salle pour cinq pays',
+]));
+$expect('Grande Salle also opens without the drawing', $large['room'] === 'grande-salle' && $large['list'] === true);
+$expect('the back door leads to Togo on the same site', (array_column($large['rooms'], 'url', 'id')['togo'] ?? '') === '/s/afrique_ouest/salle-de-lecture/togo');
 $html = $page('/s/afrique_ouest/salle-de-lecture/togo?list=1', 200, ['<html lang="fr">', 'Dans les rayonnages – Une salle de lecture au Togo', 'Cette salle a besoin de JavaScript.']);
 $expect('?list=1 opens the list', ($settings($html)['list'] ?? null) === true);
 $html = $page('/s/westafrica/reading-room/togo?embed=1', 200, ['noindex', '!rel="canonical"', 'target="_top"']);
@@ -334,6 +340,8 @@ if ($beside) {
     $expect('beside IWAC-SEO, the French site has its own addresses: ' . ($told['page'] ?? ''), ($told['page'] ?? '') === '/afrique_ouest/salle-de-lecture/togo');
     [$status, , , $location] = $get('/s/westafrica/reading-room/togo?list=1');
     $expect("the address with /s/ leads to the one without: HTTP {$status}, {$location}", $status === 301 && str_ends_with($location, '/westafrica/reading-room/togo?list=1'));
+    $large = $settings($page('/westafrica/reading-room/grande-salle', 200, ['<html lang="en">']));
+    $expect('the back door follows IWAC-SEO', (array_column($large['rooms'], 'url', 'id')['togo'] ?? '') === '/westafrica/reading-room/togo');
     $page('/westafrica/reading-room/nowhere', 404, []);
 }
 

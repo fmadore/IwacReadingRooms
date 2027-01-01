@@ -322,7 +322,7 @@ def deplie(rng, a0, a1, tors, pli=.12, l=29.7, h=42.0, nu=8, nv=14):
 
 # ---------------------------------------------------------------- volumes reliés
 
-def volume(rng, H=42.0, D=31.0, T=6.4, genre='toile', teinte=(1, 1, 1), piece=None, fin=True):
+def volume(rng, H=42.0, D=31.0, T=6.4, genre='toile', teinte=(1, 1, 1), fin=True, cahiers=False):
     """Volume couché : dos vers +z, pied vers +x (les signets en sortent), plat supérieur en haut. y de 0 à T."""
     e, c = .34, .42; o = []; t = A(teinte); dosm = 'cuir' if genre != 'toile' else 'toile'; plat = 'marbre' if genre == 'marbre' else 'toile' if genre == 'toile' else 'cuir'; tp = (1, 1, 1) if genre == 'marbre' else t; pas = 11 if fin else 16; bd = 6.2 if genre == 'marbre' else 0; ch = 1.0
     for s in (0, 1):   # les deux plats, et la bande de cuir près du dos
@@ -339,15 +339,44 @@ def volume(rng, H=42.0, D=31.0, T=6.4, genre='toile', teinte=(1, 1, 1), piece=No
     bosse += -.22 * np.clip((np.abs(X) - (H / 2 - .55)) / .5, 0, 1) * rond; ctr = A([D / 2 - 1.2, T / 2]); dr = q - ctr; dr = dr / np.maximum(np.linalg.norm(dr, axis=-1, keepdims=True), .01); q = q + dr * bosse[..., None]; P = np.stack([X, q[..., 1], q[..., 0]], -1); N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))])
     N *= np.sign((N * np.stack([0 * X, dr[..., 1], dr[..., 0]], -1)).sum(-1).mean()); us = np.clip(bosse / .24, 0, 1) * .55 + np.clip((np.abs(X) - (H / 2 - 1.2)) / 1.2, 0, 1) * rond * .9; o.append(orienter(Maille(P, N, np.stack([s[I], X], -1), quads(len(xs) - 1, len(prof) - 1), dosm, t, us.ravel())))
     # le bloc des pages, en retrait ; la gouttière est creuse
-    b = boite(H - 2 * c, T - 2 * e, D - c - .8, .08, pas if fin else 14, 'tranche', 'y', (1.08, 1.1, 1.14), rng.uniform(0, 20, 2), 0).tr((0, T / 2, c / 2 - .3)); g = rng.uniform(.3, .8); w2 = onde(rng, .10, 9)
-    def creux(q): v = q.copy(); m = np.clip((-q[:, 2]) / (D / 2), 0, 1) ** 6; v[:, 2] += g * m * (1 - ((q[:, 1] - T / 2) / (T / 2 - e)) ** 2) + 0; v[:, 0] += w2(q) * (np.abs(q[:, 0]) > H / 2 - 1); return v
-    b = b.deformer(creux); o.append(b); lg = 22.5; p0 = A([a for a in prof[3:-3]]); m = fusion(o); m.dos = prof; return m
+    # Une seule maille en hauteur effacerait le creux. Resserrer le pas sur la tranche des volumes à prendre.
+    maille = (pas, (T - 2 * e) / 5, pas) if cahiers else (pas if fin else 14)
+    b = boite(H - 2 * c, T - 2 * e, D - c - .8, .08, maille, 'tranche', 'y', (1.08, 1.1, 1.14), rng.uniform(0, 20, 2), 0).tr((0, T / 2, c / 2 - .3))
+    g = rng.uniform(.3, .8); w2 = onde(rng, .10, 9)
+    def creux(q):
+        v = q.copy()
+        y = (q[:, 1] - T / 2) / (T / 2 - e)
+        m = np.clip(-q[:, 2] / (D / 2), 0, 1) ** 6
+        v[:, 2] += g * m * (1 - y ** 2)
+        v[:, 0] += w2(q) * (np.abs(q[:, 0]) > H / 2 - 1)
+        if cahiers:
+            # Les cahiers, tenus au dos, se décalent au pied. Les plats restent d'aplomb.
+            libre = np.clip(.5 - q[:, 2] / D, 0, 1)
+            v[:, 0] += libre * (.26 * y + .12 * np.sin(2 * np.pi * (y + g)))
+        return v
+    o.append(b.deformer(creux))
+    m = fusion(o)
+    m.dos = P[:, 3:-3][:, ::-1]  # la partie arrondie, nerfs compris, du bas vers le haut
+    return m
 
-def etiquette_dos(v_T, D=31.0, x0=-1.5, l=25.5, h=3.9, T=6.4, e=.05):
-    """Étiquette de papier collée le long du dos, dans le sens où on la lit quand le volume est couché."""
-    r = .55 + T * .10; a0 = np.arcsin(min(.98, h / (T - .12))); w = np.linspace(-a0, a0, 6); X = np.linspace(-l / 2, l / 2, 5) + x0
-    P = np.stack(np.broadcast_arrays(X[:, None], T / 2 + (T / 2 - .06) * np.sin(w)[None], D / 2 - .1 + (r) * np.cos(w)[None] ** .8 + e), -1); N = unit(np.stack(np.broadcast_arrays(0 * X[:, None], np.sin(w)[None] * r, np.cos(w)[None] * T / 2), -1))
-    UV = np.stack(np.broadcast_arrays(np.linspace(0, 1, 5)[:, None], np.linspace(0, 1, 6)[None]), -1); return orienter(Maille(P, N, UV, quads(4, 5), 'texte'))
+def etiquette_dos(v, x0=-1.5, l=25.5, h=3.9, e=.06):
+    """Épouser le vrai dos de ce volume, en reprenant chaque relief sans déformer le texte."""
+    dos = v.dos
+    xs = dos[:, 0, 0]
+    debut, fin = x0 - l / 2, x0 + l / 2
+    x = np.r_[debut, xs[(xs > debut) & (xs < fin)], fin]
+    # Conserver les lignes où change la pente du dos, y compris au sommet des nerfs.
+    centre = dos[0, len(dos[0]) // 2, 1]
+    bas, haut = centre - h / 2, centre + h / 2
+    ys = dos[0, :, 1]
+    y = np.r_[bas, ys[(ys > bas) & (ys < haut)], haut]
+    z = np.array([np.interp(y, profil[:, 1], profil[:, 2]) for profil in dos])
+    Z = np.array([np.interp(x, xs, ligne) for ligne in z.T]).T
+    X, Y = np.meshgrid(x, y, indexing='ij')
+    P = np.stack([X, Y, Z + e], -1)
+    N = unit(np.cross(np.gradient(P, x, axis=0), np.gradient(P, y, axis=1)))
+    UV = np.stack([(X - debut) / l, (Y - bas) / h], -1)
+    return orienter(Maille(P, N, UV, quads(len(x) - 1, len(y) - 1), 'texte'))
 
 # ---------------------------------------------------------------- petites choses
 
@@ -497,4 +526,6 @@ def pile_presse(rng, l=35, p=29, h=33, n=9):
     def sort(i, x): (y0, z0, a0, d0), (_, z1, a1, d1) = info[i], info[i + 1]; return f(A([[x, y0, max(z0 - (x - d0) * np.sin(a0), z1 - (x - d1) * np.sin(a1)) + .12]]))[0]
     m = fusion(o).deformer(f); return m, sort
 
-def piece_titre(T, x0, l=5.2, teinte='#b0557a', mat='papier', part=.94): return etiquette_dos(T, 31, x0=x0, l=l, h=(T - .12) * part, e=.045).matiere(mat).teinter(couleur(teinte) if isinstance(teinte, str) else teinte)
+def piece_titre(v, x0, l=5.2, teinte='#b0557a', mat='papier', part=.94):
+    h = np.ptp(v.dos[0, :, 1]) * part
+    return etiquette_dos(v, x0=x0, l=l, h=h).matiere(mat).teinter(couleur(teinte) if isinstance(teinte, str) else teinte)

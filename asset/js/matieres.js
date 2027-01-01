@@ -52,14 +52,14 @@ const SOMMET = `
   #ifndef MOYENNE
     #define MOYENNE 0.32
   #endif
-  const float YS[ 4 ] = float[ 4 ]( 79.0, 92.0, 110.0, 134.0 );
-  vec3 releve( ivec3 i, int d ) { return texelFetch( uSondes, ivec2( i.x * 6 + d, i.y * 5 + i.z ), 0 ).rgb; }
+  uniform vec4 uSy; // les quatre hauteurs des relevés
+  vec3 releve( ivec3 i, int d ) { return texelFetch( uSondes, ivec2( i.x * 6 + d, i.y * int( uSz.z ) + i.z ), 0 ).rgb; }
   uniform vec2 uPic; // sous la lampe, un papier recevrait neuf fois ce qu'il reçoit au milieu de la table, et pâlirait : au-delà de tant, on ne lui laisse que telle part. « clarteA », dans salle.js, fait de même
   float serrer( float y ) { return y > uPic.x ? ( uPic.x + ( y - uPic.x ) * uPic.y ) / y : 1.0; }
   /** Lumière reçue en p dans la direction n, d'après les relevés faits au-dessus de la table. */
   void sonder( vec3 p, vec3 n, out vec3 e, out vec4 dir ) {
     float gx = clamp( ( p.x - uSx.x ) / uSx.y, 0.0, uSx.z - 1.001 ), gz = clamp( ( p.z - uSz.x ) / uSz.y, 0.0, uSz.z - 1.001 );
-    int iy = p.y < 92.0 ? 0 : p.y < 110.0 ? 1 : 2; float gy = clamp( ( p.y - YS[ iy ] ) / ( YS[ iy + 1 ] - YS[ iy ] ), 0.0, 1.0 );
+    int iy = p.y < uSy.y ? 0 : p.y < uSy.z ? 1 : 2; float gy = clamp( ( p.y - uSy[ iy ] ) / ( uSy[ iy + 1 ] - uSy[ iy ] ), 0.0, 1.0 );
     ivec3 b = ivec3( int( gx ), iy, int( gz ) ); vec3 f = vec3( fract( gx ), gy, fract( gz ) ); vec3 six[ 6 ];
     for ( int d = 0; d < 6; d++ ) {
       vec3 s = vec3( 0.0 );
@@ -78,8 +78,8 @@ const SOMMET = `
     #if defined( PAN )
       vT = vec4( 1.0, 1.0, 1.0, 0.0 ); vE = vec3( 0.0 ); vD = vec4( 0.0 );
     #elif ! defined( SONDE )
-      int o = int( dirl.z * 255.0 + 0.5 ); vec4 dep = vec4( 0.0, 0.0, 0.0, 1.0 );
-      if ( o > 0 ) { dep = texelFetch( uObjets, ivec2( o, 0 ), 0 ); p += dep.xyz; }
+      int o = int( dirl.z * 255.0 + 0.5 ) + 256 * int( dirl.w * 255.0 + 0.5 ); vec4 dep = vec4( 0.0, 0.0, 0.0, 1.0 ); // le numéro de l'objet, sur deux octets ; 0 : la salle elle-même
+      if ( o > 0 ) { dep = texelFetch( uObjets, ivec2( o & 127, o >> 7 ), 0 ); p += dep.xyz; }
       vO = fract( dep.w );
       if ( dep.w < 0.5 ) { gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); return; }
       vE = exp2( lum.rgb * uBits.y + uBits.x ) - exp2( uBits.x ); vD = vec4( deplier( dirl.xy ), lum.a );
@@ -136,6 +136,9 @@ const FRAGMENT = `
   uniform vec4 uJeu; // réglages communs : force du relief, usure, reflets, saleté
   #ifdef TEXTES
     uniform sampler2D uCases;
+    #ifdef GLACES
+      uniform float uGlaces[ GLACES ];
+    #endif
   #endif
   #ifdef FEUILLE
     uniform vec2 uPapier; // taille de la feuille, comptée en carreaux de la texture du papier
@@ -147,19 +150,28 @@ const FRAGMENT = `
   #ifdef MUR
     uniform sampler2D uSale; // salissures.webp : film sale, puis peinture partie (voir l'atelier, murs.py)
     uniform sampler2D uFente; // fissures.webp : à quelle distance passe la fissure, de 3 cm (noir) à 0 (blanc)
-    /** Place d'un point sur le plan des murs : gauche, droite, fond et entrée, plafond. m : marge, pour ne pas lire le panneau voisin. */
+    #ifdef BAIES
+      uniform vec2 uBaies[ BAIES ]; // plusieurs fenêtres au mur de droite : ce que chacune en prend
+    #endif
+    #ifdef TEINTES
+      uniform vec3 uTeintes[ 5 ]; // une peinture par pan : gauche, droite, fond, entrée, plafond
+    #endif
+    /** Place d'un point sur le plan des murs : gauche, droite, fond et entrée, plafond (nombresDesMurs, dans plan.js). m : marge, pour ne pas lire le panneau voisin. */
     vec2 plan( vec3 p, vec3 n, float m ) {
-      float l = clamp( ( p.z - uPiece.z ) / uPiece.w, m, 1.0 - m ), h = clamp( p.y / 300.0, m * 2.6, 1.0 - m * 2.6 ), w = clamp( ( p.x - uPiece.x ) / uPiece.y, m * 2.3, 1.0 - m * 2.3 );
-      if ( n.y < -0.5 ) return vec2( l, ( 225.0 + w * 90.0 ) / 315.0 );
-      if ( n.x > 0.5 ) return vec2( l, h * 75.0 / 315.0 );
-      if ( n.x < -0.5 ) return vec2( l, ( 75.0 + h * 75.0 ) / 315.0 );
-      return vec2( w * 0.4 + ( n.z < 0.0 ? 100.0 / 225.0 : 0.0 ), ( 150.0 + h * 75.0 ) / 315.0 );
+      float l = clamp( ( p.z - uPiece.z ) / uPiece.w, m * PLAN_MP, 1.0 - m * PLAN_MP ), h = clamp( p.y / PLAN_HAUT, m * PLAN_MH, 1.0 - m * PLAN_MH ), w = clamp( ( p.x - uPiece.x ) / uPiece.y, m * PLAN_ML, 1.0 - m * PLAN_ML );
+      if ( n.y < -0.5 ) return vec2( l * PLAN_P, ( PLAN_H3 + w * PLAN_W ) / PLAN_H );
+      if ( n.x > 0.5 ) return vec2( l * PLAN_P, h * PLAN_H1 / PLAN_H );
+      if ( n.x < -0.5 ) return vec2( l * PLAN_P, ( PLAN_H1 + h * PLAN_H1 ) / PLAN_H );
+      return vec2( w * PLAN_L + ( n.z < 0.0 ? PLAN_D : 0.0 ), ( PLAN_H2 + h * PLAN_H1 ) / PLAN_H );
     }
     float sale( vec2 q, float k ) { return texture( uSale, vec2( ( q.x + k ) * 0.5, q.y ) ).r; }
     vec3 relever( vec3 n, float h ) { vec3 a = dFdx( vP ), b = dFdy( vP ), p = cross( b, n ), q = cross( n, a ); float d = dot( a, p ); return normalize( abs( d ) * n - sign( d ) * ( dFdx( h ) * p + dFdy( h ) * q ) ); }
   #endif
   #ifdef SOL
     uniform sampler2D uReflet; uniform vec2 uEcran;
+    #ifdef CHEMIN
+      uniform sampler2D uChemin; // chemin.webp : où l'on a marché, de 0 (jamais) à 1 (tous les jours)
+    #endif
   #endif
 
   vec3 desLog( vec3 c ) { return exp2( c * uBits.y + uBits.x ) - exp2( uBits.x ); }
@@ -184,7 +196,9 @@ const FRAGMENT = `
       #ifndef CRAIE
         c *= lu;
       #endif
-      #ifdef COUVERTURE
+      #ifdef GLACES
+        if ( uGlaces[ int( vU.x ) ] > 0.5 ) rug = 0.28; // le papier glacé d'un magazine, parmi le papier de presse
+      #elif defined( COUVERTURE )
         if ( vU.x >= float( COUVERTURE ) ) rug = 0.28; // le papier glacé d'un magazine, après le papier de presse
       #endif
     #elif defined( IMAGE )
@@ -225,7 +239,11 @@ const FRAGMENT = `
     float gros = texture( uGrain, vP.xz * 0.006 + vP.y * 0.0031 ).r;
     float pous = uPoussiere * smoothstep( 0.55, 0.95, geo.y ) * ( 0.35 + 0.65 * gros );
     #ifdef SOL
-      float axe = 12.0 + 56.0 * smoothstep( 90.0, 290.0, vP.z ), t0 = texture( uGrain, vP.xz * 0.0037 ).r, passe = smoothstep( 74.0, 14.0, abs( vP.x - axe ) + ( t0 - 0.5 ) * 46.0 ) * smoothstep( -470.0, -400.0, vP.z );
+      #ifdef CHEMIN
+        float passe = smoothstep( 0.04, 0.86, texture( uChemin, vec2( ( vP.x - uPiece.x ) / uPiece.y, ( vP.z - uPiece.z ) / uPiece.w ) ).r + ( texture( uGrain, vP.xz * 0.0037 ).r - 0.5 ) * 0.3 );
+      #else
+        float axe = 12.0 + 56.0 * smoothstep( 90.0, 290.0, vP.z ), t0 = texture( uGrain, vP.xz * 0.0037 ).r, passe = smoothstep( 74.0, 14.0, abs( vP.x - axe ) + ( t0 - 0.5 ) * 46.0 ) * smoothstep( -470.0, -400.0, vP.z );
+      #endif
       c = mix( c, vec3( clarte( c ) ) * vec3( 1.16, 1.02, 0.92 ) * 1.18, passe * 0.42 ); rug = clamp( rug + 0.20 - 0.24 * passe, 0.0, 1.0 ); pous = ( 1.0 - passe ) * ( 0.10 + 0.26 * gros );
     #endif
     c = mix( c, vec3( 0.36, 0.32, 0.27 ), pous ); rug = mix( rug, 0.95, pous );
@@ -233,14 +251,20 @@ const FRAGMENT = `
       float bas = exp( -max( vP.y, 0.0 ) * 0.085 ) * uJeu.w; c *= 1.0 - bas * ( 0.35 + 0.65 * gros ) * 0.75;
     #endif
     #ifdef MUR
+      #ifdef TEINTES
+        c *= vN.y < -0.5 ? uTeintes[ 4 ] : vN.x > 0.5 ? uTeintes[ 0 ] : vN.x < -0.5 ? uTeintes[ 1 ] : vN.z > 0.5 ? uTeintes[ 2 ] : uTeintes[ 3 ];
+      #endif
       if ( abs( vN.y ) < 0.5 ) {
         float s = abs( vN.x ) > 0.5 ? vP.z : vP.x, raies = texture( uGrain, vec2( s * 0.0021, vP.y * 0.031 ) ).r, fin = texture( uGrain, vec2( s * 0.012, vP.y * 0.11 ) ).r;
         float frotte = smoothstep( 78.0, 18.0, vP.y ) * smoothstep( 0.42, 0.78, raies * 0.65 + fin * 0.35 ); c *= 1.0 - frotte * vec3( 0.20, 0.23, 0.27 );
         vec2 f = vN.z > 0.5 ? uFen.xy : vN.x < -0.5 ? uFen.zw : vec2( 1e4 ); float sous = smoothstep( f.x - 3.0, f.x + 4.0, s ) * ( 1.0 - smoothstep( f.y - 4.0, f.y + 3.0, s ) );
-        float coule = 0.7 * sous * smoothstep( 0.50, 0.80, texture( uGrain, vec2( s * 0.043, vP.y * 0.0016 + 0.3 ) ).r ) * smoothstep( 24.0, 90.0, vP.y ) * ( 1.0 - smoothstep( 92.0, 97.0, vP.y ) ); c *= 1.0 - coule * vec3( 0.26, 0.29, 0.33 );
+        #ifdef BAIES
+          if ( vN.x < -0.5 ) { sous = 0.0; for ( int i = 0; i < BAIES; i++ ) { vec2 b = uBaies[ i ]; sous = max( sous, smoothstep( b.x - 3.0, b.x + 4.0, s ) * ( 1.0 - smoothstep( b.y - 4.0, b.y + 3.0, s ) ) ); } }
+        #endif
+        float coule = 0.7 * sous * smoothstep( 0.50, 0.80, texture( uGrain, vec2( s * 0.043, vP.y * 0.0016 + 0.3 ) ).r ) * smoothstep( COULE_A, COULE_B, vP.y ) * ( 1.0 - smoothstep( COULE_C, COULE_D, vP.y ) ); c *= 1.0 - coule * vec3( 0.26, 0.29, 0.33 );
       }
       // ce que l'eau, les mains et l'adhésif ont laissé : la peinture se lève, puis part ; dessous, l'enduit
-      vec2 lieu = plan( vP, vN, 0.0006 ), cm = lieu * vec2( 900.0, 1260.0 ); float fin2 = texture( uGrain, cm * 0.0131 ).r, tres = texture( uGrain, cm * 0.047 ).r, jeu = ( fin2 - 0.5 ) * 0.16 + ( tres - 0.5 ) * 0.09;
+      vec2 lieu = plan( vP, vN, 0.0006 ), cm = lieu * vec2( PLAN_CM ); float fin2 = texture( uGrain, cm * 0.0131 ).r, tres = texture( uGrain, cm * 0.047 ).r, jeu = ( fin2 - 0.5 ) * 0.16 + ( tres - 0.5 ) * 0.09;
       float film = sale( lieu, 0.0 ), part = sale( lieu, 1.0 ) + jeu, nu = smoothstep( 0.485, 0.515, part ), leve = smoothstep( 0.40, 0.48, part ) * ( 1.0 - nu ), gros2 = texture( uGrain, cm * 0.0037 + 0.21 ).r, pres = texture( uFente, lieu ).r + jeu * 0.10, bord = mix( 0.990, 0.925, smoothstep( 0.28, 0.72, gros2 * 0.6 + fin2 * 0.4 ) ), fente = smoothstep( bord, bord + 0.035, pres ), levre = smoothstep( bord - 0.13, bord - 0.03, pres ) * ( 1.0 - fente ); // la fissure s'ouvre, se referme, disparaît par endroits
       c *= 1.0 - film * ( 0.62 + 0.7 * fin2 ) * vec3( 0.44, 0.50, 0.59 ); c = mix( c, c * vec3( 0.76, 0.70, 0.59 ) * ( 0.78 + 0.44 * tres ), nu ); c *= ( 1.0 + 0.07 * leve + 0.05 * levre ) * mix( vec3( 1.0 ), vec3( 0.60, 0.565, 0.52 ), fente );
       rug = mix( rug, 1.0, max( nu, film ) ); n = relever( n, ( 1.0 - nu ) * 0.10 + leve * 0.05 + levre * 0.025 - fente * 0.05 );
@@ -309,7 +333,7 @@ export function matiereOmbre(commun) {
     vertexShader: `
       attribute vec4 dirl; uniform sampler2D uObjets; uniform mat4 uOmbreM; varying float vZ;
       void main() {
-        vec3 p = position; int o = int( dirl.z * 255.0 + 0.5 ); vec4 d = vec4( 0.0, 0.0, 0.0, 1.0 ); if ( o > 0 ) d = texelFetch( uObjets, ivec2( o, 0 ), 0 );
+        vec3 p = position; int o = int( dirl.z * 255.0 + 0.5 ) + 256 * int( dirl.w * 255.0 + 0.5 ); vec4 d = vec4( 0.0, 0.0, 0.0, 1.0 ); if ( o > 0 ) d = texelFetch( uObjets, ivec2( o & 127, o >> 7 ), 0 );
         vec4 q = uOmbreM * vec4( p + d.xyz, 1.0 ); vZ = q.z; gl_Position = d.w < 0.5 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : vec4( q.xy * 2.0 - 1.0, 0.5 - q.z / 2400.0, 1.0 );
       }`,
     fragmentShader: 'varying float vZ; void main() { gl_FragColor = vec4( vZ, 0.0, 0.0, 1.0 ); }',

@@ -89,16 +89,16 @@ export default {
   page: { l: 29, marge: 1.5, haut: 2.7, une: 8.2, bas: 39.8, n: 6, col: 4.42, g: 0.5 },
   /** Une page de la presse en vrac : la taille est supposée. */
   format: { l: 29, h: 41 },
-  /** La manière de chaque journal, inventée, mais tenue d'une page à l'autre. Celle du premier suit ses coupures : six colonnes, un interligne de 4,2 mm, des titres centrés.
-   *  n : colonnes ; corps : du texte, en centimètres ; haut : titres en capitales ; centre : titres centrés ; filet : traits entre les colonnes ; cadre : part d'articles encadrés ; trait : un trait au-dessus de chaque article. */
+  /** La manière de chaque journal, inventée, mais tenue d'une page à l'autre. Celle du premier suit ses coupures : six colonnes.
+   *  n : colonnes ; gouttiere : ce qui les sépare, en centimètres ; filet : des traits entre elles ; cadre : part d'articles encadrés ; trait : un trait plus gras au-dessus de chaque article. */
   journaux: {
-    'Togo-Presse': { n: 6, corps: 0.35, centre: true, cadre: 0.14, inter: 0.35, gouttiere: 0.5 },
-    'La Lettre de Tchaoudjo': { n: 3, corps: 0.36, cadre: 0.3, gouttiere: 1.0 },
-    'Forum Hebdo': { n: 5, corps: 0.31, haut: true, filet: 0.4, cadre: 0.22, inter: 0.8 },
-    'L\'éveil du Peuple': { n: 4, corps: 0.33, haut: true, cadre: 0.18, trait: true },
-    'Courrier du Golfe': { n: 4, corps: 0.33, centre: true, filet: 0.25, cadre: 0.1 },
-    'Atopani Express': { n: 5, corps: 0.31, haut: true, cadre: 0.4, inter: 0.6 },
-    'Le Démocrate': { n: 4, corps: 0.33, filet: 0.3, cadre: 0.14 },
+    'Togo-Presse': { n: 6, cadre: 0.14, gouttiere: 0.5 },
+    'La Lettre de Tchaoudjo': { n: 3, cadre: 0.3, gouttiere: 1.0 },
+    'Forum Hebdo': { n: 5, filet: true, cadre: 0.22 },
+    'L\'éveil du Peuple': { n: 4, cadre: 0.18, trait: true },
+    'Courrier du Golfe': { n: 4, filet: true, cadre: 0.1 },
+    'Atopani Express': { n: 5, cadre: 0.4 },
+    'Le Démocrate': { n: 4, filet: true, cadre: 0.14 },
   },
   /** Des étiquettes photographiées, avec leurs titres et leurs années : titre, années, titre, années… */
   etiquettes: {
@@ -123,10 +123,10 @@ export default {
   neons: [60, -180, -410],
   /** allume : quels tubes le sont ; oeil : de combien l'œil s'ouvre à chaque arrêt. Le reste vient du moteur (scene.js), et peut s'écrire ici aussi. */
   ambiances: {
-    jour: { allume: [0, 0, 1, 0], oeil: { 'titre-togo-presse': 1.12, 'titre-lexpress': 1.42, 'titre-le-point': 1.52, 'vrac-chaise': 1.3, 'vrac-sol': 1.45, 'vrac-travee': 2.1, 'vrac-acier': 1.9, 'vrac-tri': 1.45, 'le-pacific': 1.9 } },
+    jour: { allume: [0, 0, 1, 0], oeil: { 'titre-togo-presse': 1.12, 'vrac-carton': 0.76, 'titre-lexpress': 1.42, 'titre-le-point': 1.52, 'vrac-chaise': 1.3, 'vrac-sol': 1.45, 'vrac-travee': 2.1, 'vrac-acier': 1.9, 'vrac-tri': 1.45, 'le-pacific': 1.9 } },
     nuit: { allume: [1, 0, 1, 0], oeil: { table: 0.32, 'titre-togo-presse': 1.5, 'rendez-vous': 1.12, 'titre-lexpress': 1.12, 'titre-le-point': 1.45, 'vrac-carton': 1.12, 'vrac-chaise': 1.15, 'vrac-sol': 1.12, 'vrac-tri': 1.15, 'vrac-travee': 2.0, 'vrac-acier': 1.9 } },
   },
   /** Ce qu'il faut recevoir pour dessiner, en octets : formes, lumière, matières, images. tests/js/rooms.test.mjs le recompte. */
-  poids: { jour: 5692650, nuit: 5681151 },
+  poids: { jour: 5755098, nuit: 5743129 },
 
 };

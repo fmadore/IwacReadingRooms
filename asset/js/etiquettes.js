@@ -3,11 +3,13 @@
 import * as T from '../lib/three-0.187.0.min.js';
 import { deplierAnnees, plierAnnees, lireDate, MOIS } from './modele.js';
 import { LIEU } from './lieu.js';
-import { premierePage, pageEnVrac } from './figurees.js';
+import { premierePage, pageEnVrac, teteDeJournal } from './figurees.js';
+import { imprimer } from './vrais.js';
 import { tracer, longueur } from './ecriture.js';
+import { tenir } from './plan.js';
 
 const ENCRE = '#141418', PAPIER = '#f4f1e8';
-export const POLICES = ['600 24px "Fira Sans Condensed"', '600 24px "Source Serif 4"', '400 24px "Source Serif 4"', '800 24px "Besley"'];
+export const POLICES = ['600 24px "Fira Sans Condensed"', '600 24px "Source Serif 4"', '400 24px "Source Serif 4"', '800 24px "Besley"', '600 24px "Public Sans"'];
 
 export function toile(l, h) {
   const c = document.createElement('canvas');
@@ -60,22 +62,16 @@ export function couper(x, texte, large, max) {
 
 // ---------------------------------------------------------------- planches
 
-/** Range des dessins de tailles diverses sur une même image. dessins : [{ l, h, dessiner(x, l, h) }], en pixels. */
-function planche(dessins, L, fond) {
-  const B = 5, ordre = dessins.map((d, i) => i).sort((a, b) => dessins[b].h - dessins[a].h);
-  const rangs = []; let bas = 0;
-  for (const i of ordre) { // les plus hauts d'abord : tout rang déjà commencé est assez haut pour les suivants
-    const d = dessins[i], w = d.l + 2 * B; let r = rangs.find((q) => q.x + w <= L);
-    if (!r) { rangs.push(r = { x: 0, y: bas }); bas += d.h + 2 * B; }
-    d.x = r.x + B; d.y = r.y + B; r.x += w;
-  }
-  const H = Math.ceil(bas / 4) * 4, [c, x] = toile(L, H), t = new Float32Array(dessins.length * 4);
+/** Range des dessins de tailles diverses sur une même image. dessins : [{ l, h, dessiner(x, l, h) }], en pixels. large : sa largeur, si elle suffit. */
+function planche(dessins, large, fond) {
+  const B = 5, { L, H, tailles, places } = tenir(dessins, large), [c, x] = toile(L, Math.max(4, H)), n = Math.max(1, dessins.length), t = new Float32Array(n * 4);
   x.fillStyle = fond; x.fillRect(0, 0, L, H);
   dessins.forEach((d, i) => {
-    x.save(); x.beginPath(); x.rect(d.x - B, d.y - B, d.l + 2 * B, d.h + 2 * B); x.clip(); x.translate(d.x, d.y); d.dessiner(x, d.l, d.h); x.restore();
-    t.set([d.x / L, 1 - (d.y + d.h) / H, (d.x + d.l) / L, 1 - d.y / H], i * 4);
+    const { x: X, y: Y } = places[i], { l, h } = tailles[i];
+    x.save(); x.beginPath(); x.rect(X - B, Y - B, l + 2 * B, h + 2 * B); x.clip(); x.translate(X, Y); d.dessiner(x, l, h); x.restore();
+    t.set([X / L, 1 - (Y + h) / H, (X + l) / L, 1 - Y / H], i * 4);
   });
-  const cases = new T.DataTexture(t, dessins.length, 1, T.RGBAFormat, T.FloatType);
+  const cases = new T.DataTexture(t, n, 1, T.RGBAFormat, T.FloatType);
   cases.needsUpdate = true;
   return { texture: texture(c), cases, toile: c };
 }
@@ -149,6 +145,80 @@ function fichette(x, l, h, lignes, r, { papier, encre, haut }) {
   for (const [t, c, pas] of [...titre.map((t) => [t, k * e, 1.3]), [an, a * e, 1.5]]) { y += c * pas; tracer(x, t, (l - longueur(t, c)) / 2 + (r() - 0.5) * l * 0.06, y, c, r, { ...mainDe(papier), trait: 0.11 }); }
   if (r() < 0.4) { const t = longueur(an, a * e) / 2; x.lineWidth = 2; x.beginPath(); x.moveTo(l / 2 - t * 0.9, y + a * 0.3); x.lineTo(l / 2 + t, y + a * 0.24); x.stroke(); }
 }
+/** Un mot au gros feutre, ou au bâton de craie, à même le dos d'un volume ou le bord d'une case. En blanc sur noir, que la salle teinte. Trois personnes ont marqué ces rayonnages : une main large, une qui penche, une serrée. */
+const FEUTRES = [{ penche: 0.03, tremble: 0.55, trait: 0.165, etroit: 1 }, { penche: 0.3, tremble: 0.8, trait: 0.135, etroit: 0.95 }, { penche: 0.1, tremble: 0.4, trait: 0.15, etroit: 0.84 }];
+function marqueur(x, l, h, [t], r, main = 0) {
+  const { etroit, ...trait } = FEUTRES[main % 3], cm = h / 2.5, k = Math.min(h * 0.66, (l - 0.5 * cm) / (longueur(t, 1) * etroit + 0.35)), y = (h + k) / 2;
+  x.fillStyle = '#000'; x.fillRect(-9, -9, l + 18, h + 18);
+  const px = 0.2 * cm + Math.min(0.5 * cm, l - 0.4 * cm - longueur(t, k) * etroit) * r();
+  x.save(); x.translate(px, y); x.rotate((r() - 0.5) * 0.012); x.scale(etroit, 1); x.strokeStyle = 'rgba(255,255,255,.95)'; tracer(x, t, 0, 0, k, r, trait); x.restore();
+  x.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 0; i < l * h * 0.012; i++) x.fillRect(r() * l, r() * h, 1 + r() * 2.4, 1); // le trait sèche en fin de course, et le grain passe au travers
+}
+/** Des lignes imprimées, de haut en bas : un nom, et ce qui va avec à droite. m, L : la marge et la largeur ; k : le corps. Rend le bas de la dernière. */
+function rangees(x, suite, { m, L, y, pas, k, cm }) {
+  for (let i = 0; i < suite.length; i += 2) {
+    y += pas;
+    const an = suite[i + 1] || ''; ligne(x, an, m + L, y - pas * 0.26, L * 0.31, k * 0.78, 'Public Sans', { aligne: 'right' }); const pris = x.measureText(an).width;
+    ligne(x, suite[i], m, y - pas * 0.26, L - pris - 0.8 * cm, k, SERIF, { aligne: 'left' });
+  }
+  return y;
+}
+/** Un carton imprimé en tête de rangée : le pays en gros, puis chaque titre et ses années. part : combien se trouvent de ce côté-ci ; les suivants sont au dos. */
+function pancarte(x, l, h, [titre, sous, ...suite], part = Infinity) {
+  x.fillStyle = '#f1ede2'; x.fillRect(-9, -9, l + 18, h + 18); x.textBaseline = 'alphabetic';
+  const cm = l / 29, m = 2.3 * cm, L = l - 2 * m, n = suite.length / 2, dos = n > part, haut = 5.9 * cm + (sous ? 1.7 * cm : 0), pas = Math.min(3.1 * cm, (h - haut - 2.2 * cm - (dos ? 2.3 * cm : 0)) / n), k = Math.min(1.72 * cm, pas * 0.62);
+  x.fillStyle = ENCRE; ligne(x, titre, m, 4.5 * cm, L, 3.5 * cm, 'Besley', { graisse: 800, aligne: 'left' });
+  if (sous) ligne(x, sous, m, 6.4 * cm, L, 1.25 * cm, 'Public Sans', { aligne: 'left' });
+  x.fillRect(m, haut - 0.2 * cm, L, 0.16 * cm);
+  let y = rangees(x, suite.slice(0, 2 * part), { m, L, y: haut, pas, k, cm });
+  if (!dos) return;
+  y += 1.55 * cm; x.fillStyle = 'rgba(20,20,24,.62)'; ligne(x, 'au dos', m, y, L, 1.02 * cm, 'Public Sans', { aligne: 'left' }); const a = x.measureText('au dos').width + 0.6 * cm; x.fillRect(m + a, y - 0.36 * cm, L - a, Math.max(1, 0.07 * cm));
+  x.fillStyle = 'rgba(20,20,24,.7)'; rangees(x, suite.slice(2 * part), { m, L, y: y + 0.45 * cm, pas, k, cm });
+}
+/** Ce que montre un écran allumé : une fenêtre, son titre et son total, puis des lignes. L'ascenseur, à droite, dit quelle part on en voit (vu, de 0 à 1). En blanc sur noir, comme la craie : la salle n'y prend que l'encre, et la dalle reste claire, de jour comme de nuit. */
+function dalle(x, l, h, [titre, sous, ...suite], vu = 1) {
+  x.fillStyle = '#000'; x.fillRect(-9, -9, l + 18, h + 18); x.textBaseline = 'alphabetic'; x.fillStyle = x.strokeStyle = '#fff';
+  const net = (...a) => { ligne(x, ...a); ligne(x, ...a); }; // deux fois : de loin, une lettre fine pâlit
+  const cm = h / 29, m = 1.8 * cm, barre = 1.9 * cm, monte = vu < 1 ? 1.5 * cm : 0, L = l - 2 * m - monte, haut = barre + 4.7 * cm, pas = Math.min(2.6 * cm, (h - haut - 0.5 * cm) / Math.max(1, suite.length / 2)), k = Math.min(1.6 * cm, pas * 0.72);
+  // la barre de la fenêtre, et ses trois boutons
+  x.lineWidth = 0.13 * cm; x.fillRect(0, barre, l, 0.1 * cm); const b = 0.62 * cm, y = (barre - b) / 2;
+  x.beginPath(); x.moveTo(l - 5.6 * cm, y + b); x.lineTo(l - 5.6 * cm + b, y + b); x.moveTo(l - 1.6 * cm, y); x.lineTo(l - 1.6 * cm + b, y + b); x.moveTo(l - 1.6 * cm + b, y); x.lineTo(l - 1.6 * cm, y + b); x.stroke(); x.strokeRect(l - 3.6 * cm, y, b, b);
+  net(sous, m + L, barre + 3.2 * cm, L * 0.42, 1.5 * cm, 'Public Sans', { aligne: 'right' });
+  net(titre, m, barre + 3.2 * cm, L * 0.56, 2.5 * cm, 'Besley', { graisse: 800, aligne: 'left' });
+  x.fillRect(m, haut - 0.35 * cm, L, 0.16 * cm);
+  for (let i = 0; i < suite.length; i += 2) {
+    const bas = haut + pas * (i / 2 + 0.76); net(suite[i + 1], m + L, bas, L * 0.25, k, 'Public Sans', { aligne: 'right' });
+    net(suite[i], m, bas, L * 0.72, k, 'Public Sans', { aligne: 'left' });
+  }
+  if (monte) { const X = l - 1.5 * cm, H = h - barre; x.fillRect(X, barre, 0.08 * cm, H); x.fillRect(X + 0.35 * cm, barre + 0.3 * cm, 0.8 * cm, (H - 0.6 * cm) * vu); }
+}
+/** Un petit carton imprimé sur le chant d'une tablette : le titre, puis ses années. */
+function etiquette(x, l, h, [titre, an = '']) {
+  const cm = h / 3.6, m = 0.75 * cm;
+  x.fillStyle = '#f3efe4'; x.fillRect(-9, -9, l + 18, h + 18); x.fillStyle = ENCRE; x.textBaseline = 'middle';
+  ligne(x, an, l - m, h * 0.54, l * 0.32, 1.3 * cm, 'Fira Sans Condensed', { aligne: 'right' }); const pris = an ? x.measureText(an).width + 0.6 * cm : 0;
+  ligne(x, titre, m, h * 0.54, l - 2 * m - pris, 1.85 * cm, SERIF, { aligne: 'left' });
+}
+/** Une page du registre : des lignes imprimées, une marge, et ce que l'on y a noté à la main. La première ligne est l'en-tête ; une ligne vide reste vide. */
+function registre(x, l, h, lignes, r) {
+  const cm = l / 27.4, haut = 5.2 * cm, pas = 1.55 * cm, m = 3.1 * cm, large = l - m - 1.2 * cm;
+  x.fillStyle = '#e9e3d2'; x.fillRect(-9, -9, l + 18, h + 18);
+  x.fillStyle = 'rgba(96,84,66,.30)'; for (let y = haut; y < h - 1.2 * cm; y += pas) x.fillRect(0, y, l, 1); // jamais bleues : le bleu est ce que la collection a
+  x.fillStyle = 'rgba(150,64,48,.38)'; x.fillRect(m - 0.5 * cm, 0, 1.4, h); x.fillRect(0, haut - pas * 1.02, l, 1.4);
+  const [titre, ...notes] = lignes, k = Math.min(0.86 * cm, ...notes.map((t) => (large * 0.97) / longueur(t || ' ', 1)));
+  x.strokeStyle = '#23232b';
+  if (titre) tracer(x, titre, m, haut - pas * 1.45, Math.min(1.25 * cm, large / longueur(titre, 1)), r, { ...APPLIQUEE, trait: 0.105 });
+  notes.forEach((t, i) => { if (t) tracer(x, t, m + r() * 0.3 * cm, haut + pas * (2 * i + 1) - 0.18 * cm, k, r, { ...(i % 3 === 2 ? PENCHEE : APPLIQUEE), trait: 0.105 }); });
+  for (const [a, b, c, d] of [[0, 0, 0, 1.4 * cm], [0, h, 0, h - 1.8 * cm]]) { const g = x.createLinearGradient(a, b, c, d); g.addColorStop(0, 'rgba(120,92,52,.2)'); g.addColorStop(1, 'rgba(120,92,52,0)'); x.fillStyle = g; x.fillRect(-9, -9, l + 18, h + 18); }
+}
+/** Une fiche de tablette qui porte le vrai logo du journal : on l'a collé, puis on a écrit les années à côté. */
+function ficheAuLogo(x, l, h, annees, logo, r, papier) {
+  x.fillStyle = papier; x.fillRect(-9, -9, l + 18, h + 18);
+  const m = (0.4 * l) / 17, L = l * (annees.length ? 0.64 : 1) - 2 * m, q = Math.min(L / logo.width, (h - 2 * m) / logo.height), a = logo.width * q, b = logo.height * q;
+  x.save(); x.translate(m + (L - a) / 2 + a / 2, h / 2); x.rotate((r() - 0.5) * 0.014); imprimer(x, logo, -a / 2, -b / 2, a, b); x.restore();
+  const g = l * 0.655, w = l - g - 1.4 * m, pas = h / (annees.length + 0.7); x.strokeStyle = '#1c1c20';
+  annees.forEach((t, i) => { const k = Math.min(pas * 0.5, w / longueur(t, 1), 1.5 * (l / 17)); tracer(x, t, g + (w - longueur(t, k)) / 2, pas * (i + 0.85) + k * 0.5, k, r, { trait: 0.12, ...DROITE }); });
+}
 /** Un coton crème imprimé de rameaux bruns. Le motif se raccorde de haut en bas. */
 function feuillage(x, l, h, r) {
   x.fillStyle = '#c9bfa6'; x.fillRect(-9, -9, l + 18, h + 18);
@@ -164,14 +234,14 @@ function feuillage(x, l, h, r) {
   }
   x.fillStyle = 'rgba(60,46,30,.05)'; for (let y = 0; y < h; y += 3) x.fillRect(-9, y, l + 18, 1);
 }
-/** Tous les textes de salle.json, dans leur ordre. logo(nom en capitales) : celui du journal, s'il en a un et qu'il est arrivé. */
+/** Tous les textes de salle.json, dans leur ordre. logo(nom) : celui du journal, s'il en a un et qu'il est arrivé. */
 export function plancheTextes(textes, logo = () => null) {
-  const annees = (id) => LIEU.titres.find((t) => t.id === id), K = { 'a4-titre': [21, 29.7, 19], 'a4-texte': [21, 29.7, 15], 'a4-date': [21, 14.8, 15], dos: [27, 3.6, 24.8], carton: [26, 8, 20], onglet: [6, 2.1, 30], tiroir: [7.2, 3.1, 24], note: [9, 12.5, 24], fiche: [24, 18, 17], craie: [44, 30, 11], bout: [15, 10, 20], fichette: [5, 10.8, 24], tissu: [57, 60, 8], liste: [29, 19, 18] };
+  const annees = (id) => LIEU.titres.find((t) => t.id === id), K = { 'a4-titre': [21, 29.7, 19], 'a4-texte': [21, 29.7, 15], 'a4-date': [21, 14.8, 15], dos: [27, 3.6, 24.8], carton: [26, 8, 20], onglet: [6, 2.1, 30], tiroir: [7.2, 3.1, 24], note: [9, 12.5, 24], fiche: [24, 18, 17], craie: [44, 30, 11], bout: [15, 10, 20], fichette: [5, 10.8, 24], tissu: [57, 60, 8], liste: [29, 19, 18], marqueur: [23, 2.5, 15], pancarte: [29, 46, 14], ecran: [47, 29, 18], etiquette: [19, 3.6, 24], registre: [27.4, 38.8, 16] };
   return planche(textes.map((t, i) => {
     const [l0, h0, k] = K[t.genre], l = t.l || l0, h = t.h || h0, [a, ...suite] = t.lignes, r = tirage(i + 5);
     return { l: Math.round(l * k), h: Math.round(h * k), dessiner(x, w, ht) {
       if (t.genre === 'a4-titre') { const q = annees(a); affiche(x, w, ht, q ? q.nom : a, q ? plierAnnees(deplierAnnees(q.annees)) : plierAnnees(suite.map(Number)), 0.16, logo(a)); return; }
-      if (t.genre === 'a4-texte') { fiche(x, w, ht, LIEU.etiquettes[a]); return; }
+      if (t.genre === 'a4-texte') { fiche(x, w, ht, LIEU.etiquettes?.[a] || t.lignes); return; }
       if (t.genre === 'fiche') { fiche(x, w, ht, t.lignes); return; }
       if (t.genre === 'craie') { craie(x, w, ht, t.lignes, r, t.force); return; }
       if (t.genre === 'a4-date') { affiche(x, w, ht, a, '', 0.3); return; }
@@ -179,6 +249,12 @@ export function plancheTextes(textes, logo = () => null) {
       if (t.genre === 'note') { aLaMain(x, w, ht, t.lignes, r, { papier: '#efeadb', encre: '#23252b', trait: 0.105, part: 0.46, liste: true, regle: true, marge: 0.13, ...PENCHEE }); return; }
       if (t.genre === 'tissu') { feuillage(x, w, ht, r); return; }
       if (t.genre === 'fichette') { fichette(x, w, ht, t.lignes, r, t); return; }
+      if (t.genre === 'marqueur') { marqueur(x, w, ht, t.lignes, r, t.main); return; }
+      if (t.genre === 'pancarte') { pancarte(x, w, ht, t.lignes, t.part); return; }
+      if (t.genre === 'ecran') { dalle(x, w, ht, t.lignes, t.vu); return; }
+      if (t.genre === 'etiquette') { etiquette(x, w, ht, t.lignes); return; }
+      if (t.genre === 'registre') { registre(x, w, ht, t.lignes, r); return; }
+      const vrai = t.logo && logo(t.logo); if (vrai) { ficheAuLogo(x, w, ht, suite, vrai, r, t.papier); return; }
       if (t.genre === 'bout') { aLaMain(x, w, ht, t.lignes, r, { papier: t.papier, trait: 0.105, marge: 0.07, ...DROITE }); return; }
       if (t.genre === 'liste') { aLaMain(x, w, ht, t.lignes, r, { papier: '#ece8db', encre: '#1d1d24', trait: 0.13, part: 0.72, liste: true, marge: 0.05, ...APPLIQUEE }); return; }
       x.fillStyle = PAPIER; x.fillRect(-9, -9, w + 18, ht + 18); x.fillStyle = ENCRE; x.textBaseline = 'middle';
@@ -198,8 +274,11 @@ export function plancheTextes(textes, logo = () => null) {
   }), 2048, PAPIER);
 }
 
-/** La page que montre chaque numéro de la salle. vrais(n) : { c, image, ou } pour un numéro en vrac, { logo } pour un journal relié. */
+/** La page que montre chaque numéro de la salle. vrais(n) : { c, image, ou } pour un numéro en vrac, { tete, logo } pour ceux dont l'image n'est pas publique, { logo } pour un journal relié. */
 export function plancheUnes(numeros, vrais = () => ({})) {
-  const l = 398, h = 562; // cinq par rang : au-delà de 4096 pixels de haut, certains téléphones refusent l'image
-  return planche(numeros.map((n, i) => ({ l, h, dessiner(x, w, ht) { const { c, image, ou, logo } = vrais(n); if (c) pageEnVrac(x, w, ht, c, image, ou); else premierePage(x, w, ht, n.titre, lireDate(n.date), tirage(i * 7 + 3), logo); } })), 2048, '#d9d0ba');
+  const e = numeros.length > 40 ? 0.8 : 1, l = Math.round(398 * e), h = Math.round(562 * e); // cinq par rang : au-delà de 4096 pixels de haut, certains téléphones refusent l'image. Une salle qui en a beaucoup les montre un peu moins finement
+  return planche(numeros.map((n, i) => ({ l, h, dessiner(x, w, ht) {
+    const { c, image, ou, tete, logo } = vrais(n), r = tirage(i * 7 + 3);
+    if (c) pageEnVrac(x, w, ht, c, image, ou); else if (tete) teteDeJournal(x, w, ht, n.titre, logo, r); else premierePage(x, w, ht, n.titre, lireDate(n.date), r, logo);
+  } })), 2048, '#d9d0ba');
 }

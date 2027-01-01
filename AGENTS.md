@@ -36,7 +36,9 @@ These come from the curator. A change that breaks one is a bug, however good it 
 - **Real covers and mastheads, or none.** Never redraw a logo.
 - **Disorder has reasons.** The state press is bound, the private press is loose. No decorative stain or crack.
 - **Neither exoticism nor misery.** Wear, labels and work in progress; no golden dust, no music.
-- **One room, one place.** Never mix photographs of several cities into one "African" room.
+- **A room is one place, or says that it is none.** The Togo room comes from one place. The big room gathers five countries because
+  the curator asked for it: it says at its door that it exists in no city, and its list says what it assumes. Never let a
+  mixture pass for a place, and never call one "African".
 - **The page names no library.** Neither do the sources: a name goes in a git-ignored `local.json`.
 - IWAC is a **collection**, never an "archive". The pages say « vous ».
 - A summary written by AI carries the EU label (`#ia`), in both languages, as on the collection's site.
@@ -172,6 +174,13 @@ The code and its comments are in French. The words that matter:
 - Storage: `iwac-reading-rooms-<room>-parcours` (documents opened), `iwac-reading-rooms-<room>-table` (documents set
   aside: `{ documents: [identifiers], ordre: 'trouvaille' | 'date' }`) and `iwac-reading-rooms-liste` (list preferred).
   The page also reads the theme's `iwac-theme-preference`.
+
+## Reference photographs
+
+Keep the original photographs under `tools/workshop/local/photos/`. This folder is ignored by Git and
+excluded from the module. Check with `git check-ignore` before adding new studies. Keep sources from
+different places separate. The photographs inform the Togo room only. Grande Salle is an explicitly
+imagined setting for documents from five countries.
 
 ## Checking paper and furniture in Blender
 

@@ -68,7 +68,9 @@ def quads(nu, nv, o=0):
 def boite(l, h, p, b=0.2, pas=6.0, mat='acajou', fil='x', teinte=(1, 1, 1), uv0=(0, 0), usure=1.0, sans=()):
     """Boîte centrée, arêtes cassées de b, faces découpées tous les `pas`. fil : l'axe que suit la texture en v.
     sans : faces à ne pas faire, par exemple ('-y',)."""
-    a = np.array([l, h, p]) / 2; b = min(b, a.min() * 0.95); g = 'xyz'.index(fil); s2 = [np.linspace(-a[i] + b, a[i] - b, max(1, int(np.ceil((2 * a[i] - 2 * b) / pas))) + 1) for i in range(3)]
+    a = np.array([l, h, p]) / 2; b = min(b, a.min() * 0.95); g = 'xyz'.index(fil)
+    pas = np.broadcast_to(pas, (3,))  # pas commun ou propre à chaque axe
+    s2 = [np.linspace(-a[i] + b, a[i] - b, max(1, int(np.ceil((2 * a[i] - 2 * b) / pas[i]))) + 1) for i in range(3)]
     P, N, UV, F, U = [], [], [], [], []; bord = {}; n0 = 0; ote = {('xyz'.index(q[1]), 1 if q[0] == '+' else -1) for q in sans}
     for k in range(3):
         i, j = [q for q in range(3) if q != k]; iu, iv = (i, j) if j == g or g == k else (j, i)

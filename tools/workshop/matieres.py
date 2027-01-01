@@ -6,12 +6,12 @@ Pour chaque matière : <nom>.webp (couleur) et <nom>-r.webp (gris : relief à ga
 Les mêmes en grand et sans perte, pour le calcul de la lumière et pour Blender, vont dans local/mat/.
 Rien n'est photographié ni généré : tout vient de bruits filtrés, de traits tirés au sort et de formules.
 """
-import sys, os
+import sys, os, json
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 TAILLE_CM = {'acajou': (100, 200), 'sol': (320, 320), 'mur': (200, 200), 'carton': (60, 60), 'toile': (12.8, 12.8),
-             'cuir': (16, 16), 'marbre': (18, 18), 'tranche': (40, 20), 'papier': (30, 30), 'imprime': (60, 60)}
+             'cuir': (16, 16), 'marbre': (18, 18), 'tranche': (40, 20), 'papier': (30, 30), 'imprime': (60, 60), 'journaux': (90, 90), 'feuillets': (40, 6), 'iroko': (100, 200)}
 
 # ---------------------------------------------------------------- outils
 
@@ -80,7 +80,7 @@ def voronoi(h, w, ny, nx, graine, gigue=0.95, py=None, px=None):
 
 # ---------------------------------------------------------------- matières : rendent (couleur sRGB, relief 0..1, rugosité 0..1)
 
-def acajou():
+def acajou(ramp=[(0, '#1f0c08'), (0.26, '#3f1a11'), (0.44, '#64301f'), (0.58, '#80432c'), (0.76, '#a0603f'), (1, '#bd8058')], frotte='#b98a70'):
     """Contreplaqué teinté acajou et verni : fil vertical, pores, veines de croissance, griffures."""
     H, W = 2048, 1024
     Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -103,7 +103,7 @@ def acajou():
     pores = gondole(pores, 0, onde * 16) * (0.35 + 0.65 * doux(0.2, 0.9, veine))
     v = 0.50 + 0.17 * (veine - 0.5) * force + 0.075 * ruban + 0.055 * fibre + 0.05 * bruit(H, W, 7, 1, 5, 1.2, ey=2)
     v = v - 0.24 * pores
-    c = rampe(np.clip(v, 0, 1), [(0, '#1f0c08'), (0.26, '#3f1a11'), (0.44, '#64301f'), (0.58, '#80432c'), (0.76, '#a0603f'), (1, '#bd8058')])
+    c = rampe(np.clip(v, 0, 1), ramp)
     teinte = bruit(H, W, 8, 1, 6, 1.0, ey=2)[..., None] * np.array([0.012, -0.004, -0.010], np.float32)
     c = c + teinte
     # usage : griffures fines, claires, dans tous les sens ; quelques frottements
@@ -114,17 +114,22 @@ def acajou():
         L.append((pts, 0.5 + g.random() * 0.6, 0.25 + g.random() * 0.6))
     gr = traits(H, W, L) * (0.5 + 0.5 * doux(-0.4, 0.8, bruit(H, W, 9, 30, 200, 0.4)))
     frot = doux(1.05, 2.2, bruit(H, W, 10, 2, 14, 1.1, ey=1.6)) * (0.55 + 0.45 * doux(-0.5, 1.2, bruit(H, W, 11, 60, 400, 0.3, ey=8)))
-    c = mel(c, srgb('#b98a70'), np.clip(gr * 0.42 + frot * 0.20, 0, 1))
+    c = mel(c, srgb(frotte), np.clip(gr * 0.42 + frot * 0.20, 0, 1))
     relief = 0.62 + 0.05 * fibre * 0.6 - 0.42 * pores - 0.22 * gr + 0.05 * (veine - 0.5) * force + 0.03 * bruit(H, W, 12, 6, 40, 0.8)
     # vernis : satiné, plus mat dans les pores et sur les frottements ; des traces de mains
     main = doux(0.4, 1.8, bruit(H, W, 13, 3, 24, 0.9))
     rug = 0.36 + 0.05 * bruit(H, W, 14, 4, 60, 0.7) + 0.24 * pores + 0.22 * frot + 0.18 * gr + 0.07 * main - 0.03 * ruban
     return c, relief, rug
 
-def sol():
-    """Ciment rouge ciré : talochage, passages usés, fissures, éclats, cire inégale."""
-    N = 2048; g = np.random.default_rng(31)
-    grand = bruit(N, N, 31, 1, 7, 1.3); moyen = bruit(N, N, 32, 4, 40, 1.1); fin = bruit(N, N, 33, 40, 500, 0.6); grain = bruit(N, N, 34, 300, 900, 0.1)
+def iroko():
+    """Le même bois, d'une autre essence : brun doré, moins rouge. Il prend la place de l'acajou dans une salle qui le demande."""
+    return acajou([(0, '#1d130a'), (0.26, '#3d2917'), (0.44, '#61452a'), (0.58, '#7d5c39'), (0.76, '#9b774d'), (1, '#b99a6b')], '#b39c7c')
+
+ROUGE = ([(0, '#33201a'), (0.3, '#4e3027'), (0.5, '#664034'), (0.7, '#7d5242'), (1, '#9c725c')], [(0, '#4c3f37'), (0.5, '#80705f'), (1, '#a89985')], ('#23100c', '#8f6f5c'))
+def sol(tons=ROUGE, d=0, joint=0.0, fentes=9):
+    """Ciment ciré : talochage, passages usés, fissures, éclats, cire inégale. tons : la couche du dessus, celle qui affleure, puis les fissures et les éclats."""
+    N = 2048; g = np.random.default_rng(31 + d)
+    grand = bruit(N, N, 31 + d, 1, 7, 1.3); moyen = bruit(N, N, 32 + d, 4, 40, 1.1); fin = bruit(N, N, 33 + d, 40, 500, 0.6); grain = bruit(N, N, 34 + d, 300, 900, 0.1)
     # gestes de la taloche : grands arcs
     L = []
     for _ in range(420):
@@ -141,25 +146,32 @@ def sol():
             a += g.normal(0, 0.24); x += np.cos(a) * pas; y += np.sin(a) * pas; pts.append((x, y))
             if prof < 2 and g.random() < 0.022: fissure(x, y, a + g.choice([-1, 1]) * (0.5 + g.random() * 0.8), l * (0.25 + g.random() * 0.35), larg * 0.65, prof + 1)
         for i in range(0, len(pts) - 1, 5): F.append((pts[i:i + 6], max(0.5, larg * (0.6 + g.random() * 0.8)), 1.0))
-    for _ in range(9): fissure(*(g.random(2) * N), g.random() * 6.28, 500 + g.random() * 1100, 1.15)
+    for _ in range(fentes): fissure(*(g.random(2) * N), g.random() * 6.28, 500 + g.random() * 1100, 1.15)
     fi = traits(N, N, F)
     bordF = np.clip(flou(fi, 3.2) * 5, 0, 1)
     # éclats et piqûres
     s = np.zeros((N, N), np.float32); n = 5200; np.add.at(s, (g.integers(0, N, n), g.integers(0, N, n)), g.gamma(1.2, 1.0, n))
     piq = np.clip(flou(s, 1.0) * 7, 0, 1); s2 = np.zeros((N, N), np.float32); n = 150
     np.add.at(s2, (g.integers(0, N, n), g.integers(0, N, n)), 1.0)
-    ecl = doux(0.42, 0.62, np.clip(flou(s2, 5.0) * 160, 0, 1.4) * (0.72 + 0.28 * bruit(N, N, 35, 60, 300, 0.4)))
+    ecl = doux(0.42, 0.62, np.clip(flou(s2, 5.0) * 160, 0, 1.4) * (0.72 + 0.28 * bruit(N, N, 35 + d, 60, 300, 0.4)))
     v = 0.5 + 0.06 * grand + 0.075 * moyen + 0.045 * fin + 0.03 * grain + 0.24 * (arcs - arcs.mean())
-    rouge = rampe(np.clip(v, 0, 1), [(0, '#33201a'), (0.3, '#4e3027'), (0.5, '#664034'), (0.7, '#7d5242'), (1, '#9c725c')])
-    gris = rampe(np.clip(0.5 + 0.13 * moyen + 0.10 * fin + 0.05 * grain, 0, 1), [(0, '#4c3f37'), (0.5, '#80705f'), (1, '#a89985')])
+    rouge = rampe(np.clip(v, 0, 1), tons[0])
+    gris = rampe(np.clip(0.5 + 0.13 * moyen + 0.10 * fin + 0.05 * grain, 0, 1), tons[1])
     c = mel(rouge, gris, usure * 0.70); c = c * 0.72 + c.mean((0, 1)) * 0.28
-    tache = doux(1.0, 2.1, bruit(N, N, 36, 2, 16, 1.2)); c = c * (1 - 0.16 * tache[..., None])
-    c = mel(c, srgb('#23100c'), np.clip(fi * 0.86 + bordF * 0.12, 0, 1)); c = mel(c, srgb('#8f6f5c'), ecl * 0.6); c = c * (1 - 0.40 * piq[..., None])
+    tache = doux(1.0, 2.1, bruit(N, N, 36 + d, 2, 16, 1.2)); c = c * (1 - 0.16 * tache[..., None])
+    c = mel(c, srgb(tons[2][0]), np.clip(fi * 0.86 + bordF * 0.12, 0, 1)); c = mel(c, srgb(tons[2][1]), ecl * 0.6); c = c * (1 - 0.40 * piq[..., None])
     relief = 0.62 + 0.05 * moyen + 0.018 * fin + 0.10 * (arcs - arcs.mean()) - 0.55 * fi - 0.25 * ecl - 0.18 * piq - 0.05 * usure
     # la cire brille là où l'on ne marche pas ; l'usure et les fissures sont mates
-    cire = bruit(N, N, 37, 2, 60, 1.0)
+    cire = bruit(N, N, 37 + d, 2, 60, 1.0)
     rug = 0.50 + 0.06 * cire + 0.20 * usure + 0.04 * fin + 0.30 * fi + 0.28 * ecl + 0.08 * tache + 0.12 * (arcs - arcs.mean())
+    if joint:   # le ciment coulé par dalles : un trait de scie à chaque bord de l'image
+        t = np.minimum(np.arange(N), N - np.arange(N)).astype(np.float32); q = np.clip(1 - np.minimum(t[None] + flou(bruit(N, N, 38 + d, 3, 30, 1.0), 2) * .3, t[:, None]) / (1.6 * joint), 0, 1); b = np.clip(1 - np.minimum(t[None], t[:, None]) / 26, 0, 1) ** 2
+        c = mel(c * (1 - .10 * b[..., None]), srgb(tons[2][0]), q * .82); relief = relief - .5 * q; rug = rug + .3 * q
     return c, relief, rug
+
+def ciment():
+    """Ciment gris lissé, par dalles de 3,20 m : la même main, un autre sol."""
+    return sol(([(0, '#3a3a36'), (0.3, '#585852'), (0.5, '#706f67'), (0.7, '#8a887e'), (1, '#aba99d')], [(0, '#54524a'), (0.5, '#8d8a7e'), (1, '#b5b2a4')], ('#232320', '#a19d90')), 700, 1.0, 3)
 
 def mur():
     """Enduit peint au rouleau, plusieurs couches."""
@@ -252,6 +264,31 @@ def tranche():
     dech = doux(1.7, 2.7, bruit(H, W, 125, 10, 90, 0.5, ex=1.0, ey=1.8)); c = mel(c, srgb('#ded5c2'), dech * 0.35) * np.array([0.94, 0.905, 0.845], np.float32)
     return c, np.clip(0.26 + 0.50 * arr * (1 - 0.4 * recul) + 0.09 * avance - 0.35 * fente + 0.02 * bord, 0, 1), 0.88 + 0.03 * loc
 
+FEUILLES = (2.0, 6.0, (3, 4, 6, 8))   # en centimètres : ce que prennent les bandes, sur la hauteur de l'image ; et combien de feuilles montre chacune (comme FEUILLES dans kit/journaux.py)
+def feuillets():
+    """Le bord des feuilles d'un journal, de près : des cahiers de deux ou trois millimètres, chacun fait de feuilles qui s'ouvrent et se referment. U suit les feuilles.
+    Une salle où les journaux sont faits un par un (kit/journaux.py) le met à la place du papier marbré : « marbre » dans matieres.json, avec "image": "feuillets".
+    Le tiers du haut (FEUILLES) est à part : le bout d'un journal plié, du dehors vers le creux du pli, en quatre bandes de plus en plus fournies. De loin, c'est là que l'on voit que c'est du papier."""
+    H, W = 512, 1024; g = np.random.default_rng(151); Y, X = np.mgrid[0:H, 0:W].astype(np.float32); e = np.maximum(g.gamma(3.0, 7.5, 80), 9); e = e[np.cumsum(e) < H]; e = e * H / e.sum(); n = len(e); b = np.concatenate([[0], np.cumsum(e)])[:-1]
+    def lignes(m, k0, k1, beta):
+        k = np.fft.rfftfreq(W) * W; f = np.fft.rfft(g.standard_normal((m, W)), axis=1) * np.where(k > 0, np.maximum(k, 1e-6) ** -beta, 0) * np.exp(-(k / k1) ** 4) * (1 - np.exp(-(k / k0) ** 4)); q = np.fft.irfft(f, W, axis=1); return (q / q.std(1, keepdims=True)).astype(np.float32)
+    B = b[:, None] + lignes(n, .7, 8, 1.2) * np.minimum(e, 26)[:, None] * .13; x = np.broadcast_to(np.arange(W), (H, W)); rang = np.zeros((H, W), int); t = np.zeros((H, W), np.float32); ep = np.ones((H, W), np.float32)
+    for i in range(n):
+        bas, haut = B[i], B[(i + 1) % n] + (H if i == n - 1 else 0)
+        for d in (-H, 0, H): m = (Y + d >= bas) & (Y + d < haut); rang[m] = i; t[m] = ((Y + d - bas) / np.maximum(haut - bas, 1))[m]; ep[m] = np.broadcast_to(haut - bas, (H, W))[m]
+    lu = lambda q: q[rang, x]; tire = lambda f: f(g)[rang]; clair = tire(lambda g: g.normal(0, 1, n)); avance = lu(lignes(n, 1, 14, .9)); fil = np.zeros((H, W), np.float32); m = np.maximum(3, np.round(e / 3.9)).astype(int)
+    for j in range(16):   # les feuilles d'un cahier : des traits fins et inégaux, jamais au même endroit
+        o = (j + 1) / (m + 1) + g.normal(0, .02, n); ou = o[:, None] + lignes(n, 1, 24, .9) * .016; la = np.clip(lignes(n, 2, 40, .6) * .45 + .45, .05, 1.5); a = np.abs(t - lu(ou)) * ep; fil = np.maximum(fil, (1 - doux(0, 1, a / (.7 + .9 * lu(la)))) * np.clip(lu(la), .12, 1) * (j < m)[rang])
+    beant = lu(np.clip(1.0 + .9 * lignes(n, 1, 16, .8) + g.gamma(1.0, 1.0, n)[:, None], .3, 5)); d0 = t * ep; noir = np.clip((1 - doux(.2, 1.2, d0 / beant)) * np.clip(beant / 2.2, .3, 1) + (1 - doux(0, 1, d0 / 5)) * .22 + (1 - doux(0, 1, (1 - t) * ep / 4)) * .16, 0, 1)
+    dent = bruit(H, W, 152, 60, 500, .2, ex=1.0, ey=3.0)   # la machine a coupé en dents de scie
+    v, creux = .80 + .045 * clair + .03 * avance - .20 * fil + .018 * dent, .62 + .06 * avance + .05 * clair - .30 * fil - .50 * noir; haut, k = H * FEUILLES[0] / FEUILLES[1], len(FEUILLES[2]); bande = haut / k
+    for b, m in enumerate(FEUILLES[2]):   # une couture sombre au dehors, m feuilles qui bâillent plus ou moins, et le noir du pli au fond
+        y0, y1 = round(b * bande), round((b + 1) * bande); t = (Y[y0:y1] - b * bande) / bande; ou = (np.arange(1, m) + g.normal(0, .16, m - 1)) / m; ouvre = lignes(m - 1, 1, 22, .8); V, O, D = np.full(t.shape, .84), np.full(t.shape, .66), np.zeros(t.shape)
+        rang_ = np.searchsorted(ou, t[:, 0]); V += g.normal(0, .05, m)[rang_][:, None]; O += .07 * np.sin(np.pi * np.clip((t - np.r_[0, ou][rang_][:, None]) * m, 0, 1))
+        for o_, w in zip(ou, ouvre): d = np.abs(t - o_ - .012 * w[None]) * bande; l_ = np.clip(1.0 + .75 * w, .30, 2.6)[None]; D = np.maximum(D, (1 - doux(.35, 1.0, d / l_)) * np.clip(.42 + .30 * w, .12, .92)[None])
+        D = np.maximum(D, (1 - doux(0, 2.6, t * bande)) * .55); D = np.maximum(D, doux(.86, 1.0, t) * .85); v[y0:y1], creux[y0:y1], noir[y0:y1] = V, O - .42 * D, D
+    c = rampe(np.clip(v, 0, 1), [(0, '#1d1815'), (.25, '#5a5146'), (.5, '#9a917f'), (.7, '#c4bca9'), (.85, '#dcd6c6'), (1, '#f0ece1')]); return c * (1 - noir * .74)[..., None], np.clip(creux, 0, 1), .90 + .02 * clair
+
 def papier():
     """Papier journal jauni, sans rien d'écrit."""
     N = 512; f = bruit(N, N, 141, 30, 250, 0.5); v = 0.80 + 0.016 * f + 0.004 * bruit(N, N, 142, 2, 14, 1.1)
@@ -259,21 +296,34 @@ def papier():
     return c, 0.5 + 0.07 * f + 0.010 * bruit(N, N, 143, 3, 14, 1.0), 0.86 + 0.02 * f
 
 def imprime():
-    """L'intérieur d'un journal, vu de loin. L'encre (imprime-encre.png) a été tracée une fois par asset/js/figurees.js : même main que les premières pages."""
+    """L'intérieur d'un journal, vu de loin. Des hachures, comme partout où la collection n'a rien ; imprime.mjs en a tracé l'encre (imprime-encre.png) avec le code des pages de la table."""
     N = 1024; e = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'imprime-encre.png')).convert('L'), np.float32) / 255
     p, r, ru = papier(); p = np.tile(p, (2, 2, 1)); r = np.tile(r, (2, 2)); ru = np.tile(ru, (2, 2))
     jaune = bruit(N, N, 162, 1, 8, 1.2); p = p * (1 - 0.05 * np.clip(jaune, 0, 3)[..., None] * np.array([0.6, 1.0, 1.7]))
     return mel(p, srgb('#2b2824'), (1 - e) * 0.92), r, ru
 
-FAIRE = dict(acajou=acajou, sol=sol, mur=mur, carton=carton, toile=toile, cuir=cuir, marbre=marbre, tranche=tranche, papier=papier, imprime=imprime)
+def journaux():
+    """Ce que montre un journal plié : neuf demi-pages en hachures, avec la place des gros titres, des photographies et des aplats de couleur ; un rang par époque. L'encre vient de imprime.mjs (journaux-encre.png)."""
+    H, W = 1536, 1536; e = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'journaux-encre.png')).convert('RGB'), np.float32) / 255
+    p, _, _ = papier(); p = np.tile(p, (3, 3, 1)); ru = np.ones((H, W), np.float32) * .86; use = .80 + .20 * doux(-1.6, .8, bruit(H, W, 171, 50, 500, .3)) - .05 * bruit(H, W, 172, 2, 20, 1.0)   # l'encre d'un quotidien ne couvre jamais tout à fait
+    # il a servi : on l'a plié une fois de plus, dans l'autre sens, et l'encre est partie sur cette arête ; ailleurs, des plis de hasard, et un papier qui n'est plus plat
+    g = np.random.default_rng(173); Y, X = np.mgrid[0:H, 0:W].astype(np.float32) * 90 / W; tremble = bruit(H, W, 174, 3, 40, 1.0) * .035; r = .5 + .055 * bruit(H, W, 175, 5, 22, 1.2) + .03 * bruit(H, W, 176, 20, 90, .8); frotte = np.zeros((H, W), np.float32)
+    for i in range(9):
+        x0, y0 = 30 * (i % 3), 30 * (i // 3); d = X - (x0 + 15 + g.normal(0, .25)) - tremble; ici = (Y >= y0) & (Y < y0 + 30); force = (1.0, .5, .8, .35, 1.0, .65, .45, .9, .6)[i]; r += ici * force * .24 * np.exp(-np.abs(d) / .55) * (1 if i % 2 else -1); frotte = np.maximum(frotte, ici * force * np.exp(-(d / .085) ** 2) * (.45 + .55 * doux(-.8, .9, bruit(H, W, 180 + i, 20, 200, .5))))
+        for _ in range(5):   # un coin que l'on a corné, un pli pris dans une pile
+            cx, cy, a, long = x0 + g.uniform(3, 27), y0 + g.uniform(3, 27), g.uniform(0, np.pi), g.uniform(3, 9); u, v = (X - cx) * np.cos(a) + (Y - cy) * np.sin(a), -(X - cx) * np.sin(a) + (Y - cy) * np.cos(a) - tremble * 2; k = np.exp(-(u / long) ** 4); s = g.choice([-1, 1]) * g.uniform(.05, .13); r += s * k * np.exp(-np.abs(v) / .5); frotte = np.maximum(frotte, k * abs(s) * 3.0 * np.exp(-(v / .06) ** 2))
+    couvre = (1 - e) * .90 * np.clip(use, 0, 1)[..., None] * (1 - .62 * np.clip(frotte, 0, 1))[..., None]; return p * (1 - couvre) + srgb('#1d1a18') * couvre * .35 - .035 * np.clip(frotte, 0, 1)[..., None], np.clip(r, 0, 1), ru
+
+FAIRE = dict(acajou=acajou, sol=sol, ciment=ciment, mur=mur, carton=carton, toile=toile, cuir=cuir, marbre=marbre, tranche=tranche, papier=papier, imprime=imprime, journaux=journaux, feuillets=feuillets, iroko=iroko)
 # côté de sortie : couleur, relief, et qualité de chacun (0 : pas de fichier de relief)
-SORTIE = {'acajou': ((1024, 2048), (512, 1024), 82, 80), 'sol': ((1536, 1536), (1024, 1024), 76, 74), 'mur': ((512, 512), (512, 512), 80, 76), 'carton': ((768, 768), (512, 512), 80, 78), 'toile': ((512, 512), (384, 384), 80, 80),
-          'cuir': ((512, 512), (384, 384), 80, 80), 'marbre': ((768, 768), (256, 256), 78, 76), 'tranche': ((1024, 1024), (512, 512), 78, 80), 'papier': ((256, 256), (256, 256), 80, 78), 'imprime': ((1024, 1024), (0, 0), 78, 0)}
+SORTIE = {'acajou': ((1024, 2048), (512, 1024), 82, 80), 'sol': ((1536, 1536), (1024, 1024), 76, 74), 'ciment': ((1536, 1536), (1024, 1024), 76, 74), 'mur': ((512, 512), (512, 512), 80, 76), 'carton': ((768, 768), (512, 512), 80, 78), 'toile': ((512, 512), (384, 384), 80, 80),
+          'cuir': ((512, 512), (384, 384), 80, 80), 'marbre': ((768, 768), (256, 256), 78, 76), 'tranche': ((1024, 1024), (512, 512), 78, 80), 'papier': ((256, 256), (256, 256), 80, 78), 'imprime': ((1024, 1024), (0, 0), 78, 0), 'journaux': ((1536, 1536), (768, 768), 68, 72), 'feuillets': ((1024, 512), (512, 256), 78, 80), 'iroko': ((1024, 2048), (512, 1024), 82, 80)}
 
 if __name__ == '__main__':
-    from chemins import IMG, LOCAL
+    from chemins import IMG, LOCAL, DATA
     sortie = os.path.join(LOCAL, 'mat'); os.makedirs(sortie, exist_ok=True); total = 0
-    for nom in sys.argv[1:] or FAIRE:
+    os.makedirs(IMG, exist_ok=True); regles = os.path.join(DATA, 'matieres.json'); utiles = {r['image'] for r in json.load(open(regles, encoding='utf-8')).values() if r['image']} if os.path.exists(regles) else FAIRE   # une salle n'a que les images dont elle se sert
+    for nom in sys.argv[1:] or [n for n in FAIRE if n in utiles]:
         c, r, q = FAIRE[nom](); tc, tr, qc, qr = SORTIE[nom]; g = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
         ic = g(c); ic.save(f'{sortie}/{nom}.png'); g(r).save(f'{sortie}/{nom}-h.png'); g(q).save(f'{sortie}/{nom}-q.png'); ic.resize(tc, Image.LANCZOS).save(f'{IMG}/{nom}.webp', quality=qc, method=6); o = os.path.getsize(f'{IMG}/{nom}.webp'); o2 = 0
         if qr:   # relief et rugosité côte à côte, en gris

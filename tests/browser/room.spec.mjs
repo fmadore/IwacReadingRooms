@@ -1,33 +1,28 @@
 // The room as a reader meets it: in both languages, as a list, inside a site page, and when something is missing.
-import fs from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base } from '@playwright/test';
+import { asList, expect, follow, problems, test } from './page.mjs';
 
 const FR = '/s/afrique_ouest/salle-de-lecture/togo', EN = '/s/westafrica/reading-room/togo';
-const picture = fs.readFileSync(new URL('../../asset/rooms/togo/img/apercu-jour-large.webp', import.meta.url));
 
-const test = base.extend({
-  /** What the page complained of. A test that expects a complaint empties it. */
-  said: [async ({ page }, use) => {
-    const said = [];
-    page.on('pageerror', (e) => said.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') said.push(m.text()); });
-    await use(said);
-    expect(said).toEqual([]);
-  }, { auto: true }],
-  /** The collection's images never come from its server: one picture stands for all of them. */
-  images: [async ({ page }, use) => {
-    const asked = [];
-    await page.route('https://islam.zmo.de/**', (route) => { asked.push(route.request().url()); return route.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: picture }); });
-    await use(asked);
-  }, { auto: true }],
+test('a visit survives unreadable history and missing indexes, then recovers in place', async ({ page, images }) => {
+  await asList(page);
+  await page.addInitScript(() => localStorage.setItem('iwac-reading-rooms-togo-parcours', '{}'));
+  const key = 'iwac-article-0012394', list = page.locator('#contenu');
+  for (const file of ['data/summaries.en.json', 'sources.json']) {
+    await page.route(`**/rooms/togo/${file}*`, (r) => r.fulfill({ json: [] }), { times: 1 });
+  }
+  await page.goto(`${EN}#${key}`);
+  await expect(list.getByRole('link', { name: 'Open the record' })).toHaveAttribute('href', new RegExp(`/${key}$`));
+  await expect(list.locator('[data-reessayer="images"]').first()).toBeVisible();
+  expect(images).toHaveLength(0);
+  await list.locator('[data-reessayer="resumes"]').click();
+  await expect(list.locator('.ia').first()).toBeVisible();
+  await list.locator('[data-reessayer="images"]').first().click();
+  await expect(list.locator('canvas[data-la], img[src*="/files/large/"]').first()).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`#${key}$`));
 });
 
-/** The reader's own choice, « Without 3D »: nothing is drawn, and the list fills the page. */
-const asList = (page) => page.addInitScript(() => localStorage.setItem('iwac-reading-rooms-liste', 'true'));
 /** Documents that an earlier visit left on the table. */
 const leftAside = (page, ...keys) => page.addInitScript((documents) => localStorage.setItem('iwac-reading-rooms-togo-table', JSON.stringify({ documents, ordre: 'trouvaille' })), keys);
-const problems = async (page) => (await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`);
 
 for (const { lang, url, title, open, records } of [
   { lang: 'fr', url: FR, title: 'Dans les rayonnages', open: 'Ouvrir la notice', records: 'https://islam.zmo.de/afrique_ouest/item/' },
@@ -278,6 +273,9 @@ test('without WebGL, the page says so and the list does the rest', async ({ page
   await expect(page.locator('#avis')).toBeVisible();
   await page.locator('#contenu a[href="#titre-togo-presse"]').first().click();
   await expect(page.locator('#contenu h2')).toContainText('Togo-Presse');
+  // The scanned clipping is not part of the drawing: the list shows it.
+  await follow(page, 'iwac-article-0012394');
+  await expect(page.locator('#contenu .une :is(canvas[data-la], img)').first()).toBeVisible();
   said.length = 0;
 });
 
