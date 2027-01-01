@@ -190,16 +190,16 @@ class Relief:
     def lire(s, x, z):
         i = np.clip(((z - s.z0) / s.d), 0, s.h.shape[0] - 1.001); j = np.clip(((x - s.x0) / s.d), 0, s.h.shape[1] - 1.001); a, b = i.astype(int), j.astype(int); u, v = i - a, j - b; H = s.h
         return (H[a, b] * (1 - v) + H[a, b + 1] * v) * (1 - u) + (H[a + 1, b] * (1 - v) + H[a + 1, b + 1] * v) * u
-    def poser(s, m):
+    def poser(s, m, faces=None):
         """Ajoute une maille : chaque triangle relève la carte."""
-        for t in m.P[m.F]:
+        for t in m.P[m.F if faces is None else m.F[faces]]:
             lo, hi = t.min(0), t.max(0); i0, i1 = int(max(0, (lo[2] - s.z0) // s.d)), int(min(s.h.shape[0] - 1, (hi[2] - s.z0) // s.d + 1)); j0, j1 = int(max(0, (lo[0] - s.x0) // s.d)), int(min(s.h.shape[1] - 1, (hi[0] - s.x0) // s.d + 1))
             if i1 < i0 or j1 < j0: continue
             Z, X = np.meshgrid(s.z0 + np.arange(i0, i1 + 1) * s.d, s.x0 + np.arange(j0, j1 + 1) * s.d, indexing='ij'); a, b, c = t[:, [0, 2]]; d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
             if abs(d) < 1e-6: continue
             u = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Z - a[1])) / d; v = ((b[0] - a[0]) * (Z - a[1]) - (X - a[0]) * (b[1] - a[1])) / d; k = (u >= -.02) & (v >= -.02) & (u + v <= 1.02); y = t[0, 1] + u * (t[1, 1] - t[0, 1]) + v * (t[2, 1] - t[0, 1]); H = s.h[i0:i1 + 1, j0:j1 + 1]; H[k] = np.maximum(H[k], y[k])
 
-def draper(rng, rel, x, z, ry, l=29, h=41, e=.7, nu=7, nv=9, raide=.55, mat='imprime', tours=260, cornes=0.0, froisse=.12):
+def draper(rng, rel, x, z, ry, l=29, h=41, e=.7, nu=7, nv=9, raide=.55, mat='imprime', tours=260, cornes=0.0, froisse=.12, feuillets=None):
     """Laisse tomber un journal sur ce qui est déjà là : il plie sous son poids, retenu par sa raideur."""
     U, V = np.meshgrid(np.linspace(-.5, .5, nu + 1) * l, np.linspace(-.5, .5, nv + 1) * h, indexing='ij'); c, s = np.cos(ry), np.sin(ry); X, Z = x + U * c + V * s, z - U * s + V * c
     S = np.maximum.reduce([rel.lire(X + (i * l / nu) * c + (j * h / nv) * s, Z - (i * l / nu) * s + (j * h / nv) * c) for i in (-.6, -.3, 0, .3, .6) for j in (-.6, -.3, 0, .3, .6)]) + e / 2 + .06; y = np.full_like(S, S.max() + .4); poids = .055 * (1 - raide) + .012
@@ -207,15 +207,44 @@ def draper(rng, rel, x, z, ry, l=29, h=41, e=.7, nu=7, nv=9, raide=.55, mat='imp
         q = np.pad(y, 2, mode='reflect', reflect_type='odd'); vois = (q[1:-3, 2:-2] + q[3:-1, 2:-2] + q[2:-2, 1:-3] + q[2:-2, 3:-1]) / 4; y = np.maximum(S, y * .35 + vois * .65 - poids)
     y = y + rng.normal(0, froisse, y.shape) * np.minimum(1, (y - S) * 2 + .25)
     if cornes: i, j = rng.choice([0, -1]), rng.choice([0, -1]); y[i, j] += cornes; y[i, (1 if j == 0 else -2)] += cornes * .3; y[(1 if i == 0 else -2), j] += cornes * .3
-    def f(q): return np.stack([np.interp(q[:, 0], U[:, 0], U[:, 0]), q[:, 1], q[:, 2]], 1)
-    P = np.stack([X, y, Z], -1); du = np.gradient(P, axis=0); dv = np.gradient(P, axis=1); N = unit(np.cross(dv, du)); m = coque(P, N, l, h, e, mat); m.pose = (x, z, ry); rel.poser(m); return m
+    P = np.stack([X, y, Z], -1); du = np.gradient(P, axis=0); dv = np.gradient(P, axis=1); N = unit(np.cross(dv, du))
+    m = coque(P, N, l, h, e, mat, feuillets); m.pose = (x, z, ry); rel.poser(m); return m
 
-def coque(P, N, l, h, e, mat='imprime'):
+def tranche_pliee(q, n, u, s, e, rng):
+    """Un dos rond à gauche, trois cahiers décalés sur les bords libres. Les deux lèvres rejoignent les faces."""
+    # La tangente au coin tient compte des deux côtés. Le premier point revient à la fin pour raccorder les UV.
+    tangente = np.roll(q[:-1], -1, axis=0) - np.roll(q[:-1], 1, axis=0)
+    m = unit(np.cross(tangente, n[:-1]))
+    if np.sum(m * (q[:-1] - q[:-1].mean(0))) < 0: m = -m
+    m = np.vstack([m, m[0]])
+    libre = np.minimum(1, u * 4)
+    # L'écart entre les cahiers s'accentue vers les coins. Aucun tirage dans la suite qui place les signets.
+    phase = rng.uniform(0, 2 * np.pi, 3)
+    onde = np.sin(2 * np.pi * s[:, None] / s[-1] * [2, 3, 5] + phase)
+    saillie = (.32 + .16 * onde + .24 * u[:, None]) * libre[:, None]
+    P, N, UV, T = [], [], [], []
+    for y, cahier, pente, ton in ((.5, None, .8, 1), (.41, 0, .35, 1.15), (.22, 0, -.45, .94),
+                                  (.19, None, 0, .48), (.13, 1, .5, 1.1), (-.12, 1, -.45, .9),
+                                  (-.16, None, 0, .51), (-.22, 2, .5, 1.06), (-.42, 2, -.4, .9), (-.5, None, -.8, 1)):
+        pli = .34 * (1 - 4 * y * y)
+        bord = saillie[:, cahier] if cahier is not None else 0
+        P.append(q + e * (y * n + ((1 - libre) * pli + bord)[:, None] * m))
+        N.append(unit(m + ((1 - libre) * 2 * y + libre * pente)[:, None] * n))
+        UV.append(np.stack([s, np.full_like(s, (y + .5) * e)], 1))
+        T.append(1 + (ton - 1) * libre)
+    return Maille(np.vstack(P), np.vstack(N), np.vstack(UV), quads(len(P) - 1, len(q) - 1),
+                  'tranche', np.concatenate(T)[:, None])
+
+def coque(P, N, l, h, e, mat='imprime', feuillets=None):
     """Grille de points → feuille épaisse : dessus imprimé, dessous et chants de papier."""
     nu, nv = P.shape[0] - 1, P.shape[1] - 1; u, v = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij'); uv = np.stack([u.ravel() * l, v.ravel() * h], 1); p, n = P.reshape(-1, 3), N.reshape(-1, 3); F = quads(nu, nv)
     a = Maille(p + n * e / 2, n, uv, F, mat); b = Maille(p - n * e / 2, -n, uv, F, 'papier'); idx = np.arange((nu + 1) * (nv + 1)).reshape(nu + 1, nv + 1); t = np.concatenate([idx[:, 0], idx[-1, 1:], idx[-2::-1, -1], idx[0, -2::-1]]); q = p[t]; s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
-    m = unit(np.cross(np.gradient(q, axis=0), n[t])); m *= np.sign(((q - p.mean(0)) * m).sum(1, keepdims=True) + 1e-9); k = len(t); Q = np.concatenate([q + n[t] * e / 2, q + m * e * .22, q - n[t] * e / 2]); NN = np.concatenate([unit(m + n[t] * .7), m, unit(m - n[t] * .7)]); UV = np.concatenate([np.stack([s, 0 * s + e], 1), np.stack([s, 0 * s + e / 2], 1), np.stack([s, 0 * s], 1)])
-    r = orienter(fusion([a, b, Maille(Q, NN, UV, quads(2, k - 1), 'tranche')])); r.n_dessus = (nu + 1) * (nv + 1); return r
+    if feuillets is not None:
+        bord = tranche_pliee(q, n[t], u.ravel()[t], s, e, feuillets)
+    else:
+        m = unit(np.cross(np.gradient(q, axis=0), n[t])); m *= np.sign(((q - p.mean(0)) * m).sum(1, keepdims=True) + 1e-9); k = len(t); Q = np.concatenate([q + n[t] * e / 2, q + m * e * .22, q - n[t] * e / 2]); NN = np.concatenate([unit(m + n[t] * .7), m, unit(m - n[t] * .7)]); UV = np.concatenate([np.stack([s, 0 * s + e], 1), np.stack([s, 0 * s + e / 2], 1), np.stack([s, 0 * s], 1)])
+        bord = Maille(Q, NN, UV, quads(2, k - 1), 'tranche')
+    r = orienter(fusion([a, b, bord])); r.n_dessus = (nu + 1) * (nv + 1); return r
 
 # ---------------------------------------------------------------- cartons
 

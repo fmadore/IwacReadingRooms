@@ -1,0 +1,13 @@
+{
+  "taille": [960, 640],
+  "spp": 12,
+  "lumieres": [
+    { "type": "surface", "de": [40, 170, -160], "dir": [-1, -1, -0.5], "taille": [105, 75], "force": 58 },
+    { "type": "surface", "de": [-15, 145, 22], "dir": [-0.5, -1, -1], "taille": [80, 95], "force": 32 }
+  ],
+  "vues": [
+    { "nom": "chaise", "oeil": [2, 120, -146], "vise": [-66, 50, -208], "champ": 42 },
+    { "nom": "plis", "oeil": [-10, 70, -184], "vise": [-51, 56, -204], "champ": 30 },
+    { "nom": "carton", "oeil": [-14, 112, 26], "vise": [-68, 34, -64], "champ": 40 }
+  ]
+}

@@ -80,6 +80,7 @@ export default {
     'The room itself, which is not a portrait of any one place and brings together in a single space what several photographs show.',
     'Where the clippings sit on their page, and the size of the newspapers. The size of the Togo-Presse clippings is worked out from their columns: the newspaper has six per page. The hatching stands for what the collection does not have.',
     'The private press folded at the page of the clipping, and the paper bands bearing the name and the date.',
+    'The thickness of the newspapers in the box and on the chair, and the way the sheets hang over the edge of the pile.',
     'The Togo-Presse logo on every volume from 2000 onwards. On those from 1970 the name is typeset: the logo may have been different then.',
     'Togo-Presse bound by quarter, the place and colour of the volumes, and the three newspapers from April 2017 waiting to be bound.',
     'The places where the private press is waiting, the order of the piles and the three issues lost far from them.',

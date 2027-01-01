@@ -92,6 +92,7 @@ export default {
     'La salle elle-même, qui n’est le portrait d’aucun lieu et réunit en une pièce ce que montrent plusieurs photographies.',
     'La place des coupures dans leur page, et le format des journaux. La taille des coupures de Togo-Presse est calculée d’après leurs colonnes : le journal en a six par page. Les hachures tiennent la place de ce que la collection n’a pas.',
     'La presse privée pliée à la page de la coupure, et les bandes de papier qui portent le nom et la date.',
+    'L’épaisseur des journaux dans le carton et sur la chaise, et la façon dont les feuillets débordent de la pile.',
     'Le logo de Togo-Presse sur tous les volumes à partir de 2000. Sur ceux de 1970, le nom est composé : ce logo-là était peut-être différent.',
     'Togo-Presse relié par trimestre, la place et la couleur des volumes, et les trois journaux d’avril 2017 qui attendent d’être reliés.',
     'Les endroits où attend la presse privée, l’ordre des piles et les trois numéros perdus loin d’elles.',

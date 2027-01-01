@@ -103,16 +103,16 @@ originals, location details and any identifying labels out of the repository.
 
 **Checked** — The front cabinet has two stacks per shelf and tightly grouped spine labels. There is already
 seeded variation in thickness, placement and rotation in [salle.py](../tools/workshop/salle.py#L89).
-The chair already uses draped meshes. In close view the upper sheets curve convincingly, but several edges
-look like a single thick board. The highest return is at those edges and where one object bears on another.
+In 0.1.1 the upper sheets on the chair curved, but several edges looked like a single thick board.
 
 - **Volumes.** Preserve shelf order and real labels. Test offsets in the page block relative to the boards,
   a slight bow in a heavily loaded binding and different highlights on cloth, paper and wood.
-  Check the 1970 gap card and every blue slip after changing [volume](../tools/workshop/objets.py#L296).
-- **Chair and carton.** Try two or three irregular edge layers on the nearest folded papers, a compressed
-  bottom fold and a small separation shadow at the free edge. Vary stiffness by support in
-  [draper](../tools/workshop/objets.py#L202) and [the chair stack](../tools/workshop/salle.py#L255).
-  Use the existing page-edge material for distant piles. Check all seven chair issues and eight in the carton.
+  Check the 1970 gap card and every blue slip after changing [volume](../tools/workshop/objets.py#L325).
+- **Chair and carton · first pass complete.** The [three layers](../tools/workshop/objets.py#L213) join at
+  the fold. The [chair stack](../tools/workshop/salle.py#L267) follows the seat, with thinner lower issues
+  and more flexible upper ones. Longer slips expose a previously hidden issue. All seven chair issues and
+  eight in the carton opened by mouse at 1280 × 800 and simulated touch at 390 × 844. Two rear slips still
+  sit close together. Check how readily a new reader can distinguish them on a physical phone.
 - **Folders and boxes.** Keep the real covers in the “Doubles” box. Try a shallow crease at a flap hinge and
   subtle variation in folder height, preserving the visibility of the tabs. Review a close-up and the entry view
   before repeating the technique elsewhere. Keep a clear aisle and space to arrange eight documents.
@@ -143,13 +143,15 @@ byte weights and phone and wide previews before release.
 
 ### Set a budget for the detail
 
-**Checked** — In a cold local Chromium visit to the built French fixtures, the 3D entrance loaded 55 resources
+**0.1.1 baseline** — In a cold local Chromium visit to the built French fixtures, the 3D entrance loaded 55 resources
 totalling **7,293,613 bytes** against **872,142 bytes** for 18 in list mode. These are summed Resource Timing
 `encodedBodySize` values before opening a record, excluding the HTML, on the fixture server without HTTP
 compression. They do not predict production speed. The progress bar counts a smaller set of room files,
 **5,630,244 bytes by day** and **5,618,890 in the evening**.
 
-Daylight data (1,464,358 bytes) and geometry (1,274,562 bytes) together account for about 38% of the full
+**After the paper pass** — The same visit loaded **7,360,662 bytes** for the entrance and **876,785 bytes**
+for the list, with unchanged request counts. The room weights rose to 5,692,650 by day and 5,681,151 at night.
+Daylight data (1,492,223 bytes) and geometry (1,309,080 bytes) together account for about 38% of the full
 entrance. Both are [packed numerical data](../asset/js/salle.js#L15). Lossy image optimisation would corrupt them.
 Prioritise silhouettes near the camera and reuse materials elsewhere.
 

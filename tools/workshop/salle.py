@@ -192,18 +192,24 @@ def une(m, i):
     """La première page d'un numéro : l'image n° i sur la face du dessus."""
     n = m.n_dessus; uv = m.UV.copy(); uv[:n, 0] = i + .002 + .996 * m.UV[:n, 0] / m.UV[:n, 0].max(); uv[:n, 1] = 1 - m.UV[:n, 1] / m.UV[:n, 1].max(); m.UV = uv; return m
 
-def signet_libre(r, m, avant, apres, oeil, tours=40):
+def signet_libre(r, m, avant, apres, oeil, tours=40, rang_chaise=None):
     """Le signet d'un journal posé à plat. On l'a glissé là où il se voit : parmi quelques places tirées au sort, celle que l'on distingue le mieux en arrivant.
     avant : ce qu'il y avait sous le journal ; apres : la pile finie, qui peut cacher le signet."""
     g = m.P[:m.n_dessus].reshape(m.nu, m.nv, 3); mieux = (-1, None)
+    # Sur la chaise les numéros du haut débordent. Les signets du bas doivent dépasser davantage.
+    courbe = rang_chaise is not None
+    depasse = 2.5 if courbe and rang_chaise < 4 else 0
+    k = np.arange(0, 46, .5 if courbe else 1.5)[:, None, None]
     for _ in range(tours):
         bord = r.integers(0, 4); u = r.uniform(.14, .86)
         if bord < 2: q = int(np.clip(round(u * (m.nv - 1)), 1, m.nv - 2)); a, b, t = (g[0, q], g[1, q], g[0, q + 1] - g[0, q - 1]) if bord == 0 else (g[-1, q], g[-2, q], g[-1, q + 1] - g[-1, q - 1])
         else: q = int(np.clip(round(u * (m.nu - 1)), 1, m.nu - 2)); a, b, t = (g[q, 0], g[q, 1], g[q + 1, 0] - g[q - 1, 0]) if bord == 2 else (g[q, -1], g[q, -2], g[q + 1, -1] - g[q - 1, -1])
-        d = (a - b) / np.linalg.norm(a - b); n = np.cross(t / np.linalg.norm(t), d); n = n if n[1] > 0 else -n; a = a - [0, m.ep * .55, 0]
-        s = languette(r, r.uniform(2.0, 2.4), r.uniform(4.6, 6.8), r.uniform(.25, .8)); M = np.eye(4); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = d, n, np.cross(d, n), a; s = s.mat4(M)
+        d = (a - b) / np.linalg.norm(a - b); n = np.cross(t / np.linalg.norm(t), d); n = n if n[1] > 0 else -n
+        # Au bord du siège, suivre la pente du pli pour que le signet ne traverse pas la une.
+        a = a - (n * m.ep * .62 if courbe else [0, m.ep * .55, 0])
+        s = languette(r, r.uniform(2.0, 2.4), r.uniform(4.6, 6.8) + depasse, r.uniform(.25, .8)); M = np.eye(4); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = d, n, np.cross(d, n), a; s = s.mat4(M)
         dehors = (s.P - a) @ d > .3; s.P[dehors, 1] = np.maximum(s.P[dehors, 1], avant.lire(s.P[dehors, 0], s.P[dehors, 2]) + .12)
-        T = s.P[s.F]; c = T.mean(1); aire = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) / 2; v = oeil - c; v /= np.linalg.norm(v, axis=1, keepdims=True); k = np.arange(0, 46, 1.5)[:, None, None]; L = c + v * k   # le chemin du regard, jusqu'au signet
+        T = s.P[s.F]; c = T.mean(1); aire = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) / 2; v = oeil - c; v /= np.linalg.norm(v, axis=1, keepdims=True); L = c + v * k   # le chemin du regard, jusqu'au signet
         libre = (L[..., 1] > apres.lire(L[..., 0], L[..., 2]) - .15).all(0) & ((c - a) @ d > .2); note = (np.abs((aire * v).sum(1)) * libre).sum() * r.uniform(.75, 1)
         if note > mieux[0]: mieux = (note, s)
     apres.poser(mieux[1]); return mieux[1]
@@ -231,7 +237,13 @@ def vrac(S, coup):
     arrets = lire('stops.json')
     def numero(m, cle, tas, rang, avant=None, apres=None):
         i = len(I); I[cle] = i; f = num[cle]; n = S.objet(g='journal', k=f[0], tas=tas, rang=rang, une=i, titre=cle[0], date=cle[1], pose=[round(float(q), 3) for q in m.pose]); m.M[m.M == NUM['imprime']] = NUM['une']; m = une(m, i); p = [m]
-        for a in range(len(f)): p.append(signet_haut(r, m, np.clip((.22, .72, .45)[(rang + a) % 3] + r.uniform(-.1, .1), .1, .9), 1 if (rang + a) % 3 else -1) if tas == 'vrac-carton' else signet_libre(r, m, avant, apres, np.array(arrets[tas]['oeil'], float)))
+        for a in range(len(f)):
+            if tas == 'vrac-carton':
+                u = np.clip((.22, .72, .45)[(rang + a) % 3] + r.uniform(-.1, .1), .1, .9)
+                p.append(signet_haut(r, m, u, 1 if (rang + a) % 3 else -1))
+            else:
+                p.append(signet_libre(r, m, avant, apres, np.array(arrets[tas]['oeil'], float),
+                                      rang_chaise=rang if tas == 'vrac-chaise' else None))
         S.mettre(fusion(p), n)
     # 1. le carton ouvert, au pied du meuble : numéros debout, qui débordent
     cx, cz, ry = -66, -62, .16; q = carton(r, 45, 34, 29, rabats=(4.62, 3.6, 3.95, 3.3), vecu=1.3); S.mettre(q.tr((cx, 0, cz), ry=ry)); c, s = np.cos(ry), np.sin(ry)
@@ -249,14 +261,28 @@ def vrac(S, coup):
         ici = (zz[ia, ib] * (1 - fb) + zz[ia, ib + 1] * fb) * (1 - fa) + (zz[ia + 1, ib] * (1 - fb) + zz[ia + 1, ib + 1] * fb) * fa + e * .55; face = np.where(dedans, np.maximum(face, ici), face)
         P = np.stack([cx + x * c + zz * s, y, cz - x * s + zz * c], -1); N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)))
         if N[..., 0].mean() * s + N[..., 2].mean() * c < 0: N = -N
-        m = coque(P, N, 29, 41, e); m.nu, m.nv, m.ep = 9, 14, e; m.pose = (cx + lx * c + pied * s, cz - lx * s + pied * c, ry); m.T *= np.array(jauni(r, .45), F32)
+        m = coque(P, N, 29, 41, e, feuillets=alea(6, 1, i)); m.nu, m.nv, m.ep = 9, 14, e; m.pose = (cx + lx * c + pied * s, cz - lx * s + pied * c, ry); m.T *= np.array(jauni(r, .45), F32)
         if k is None: S.mettre(m)
         else: numero(m, lots['vrac-carton'][k], 'vrac-carton', k)
     # 2. la chaise : une pile qui s'affaisse
-    cx, cz, ry = -66, -206, 1.12; S.mettre(chaise(r).tr((cx, 0, cz), ry=ry)); rel = Relief(cx - 45, cz - 45, 90, 90, .8, 24); c, s = np.cos(ry), np.sin(ry); g = nappe(lambda u, v: np.stack([(u - .5) * 41, 0 * u + 47.0, (v - .5) * 39], 1), 4, 4).tr((cx, 0, cz), ry=ry); rel.poser(g)
+    cx, cz, ry = -66, -206, 1.12
+    siege = S.mettre(chaise(r).tr((cx, 0, cz), ry=ry))
+    # L'assise se creuse au milieu. Le dossier, lui aussi en vinyle, ne porte pas la pile.
+    assise = (siege.M == NUM['vinyle']) & (siege.P[siege.F, 1].max(1) < 55)
+    rel = Relief(cx - 45, cz - 45, 90, 90, .8, 24)
+    rel.poser(siege, faces=assise)
+    c, s = np.cos(ry), np.sin(ry)
     k = 0; attente = []
     for i in range(12):
-        avant = rel.copie(); g_ = max(0, i - 6); dx, dz = r.normal(0, 1.6) + (-1.1, 1.5)[i % 2] * g_ * .8, 1.0 + r.normal(0, 1.2) + 2.5 * g_; m = draper(r, rel, cx + dx * c + dz * s, cz - dx * s + dz * c, ry + r.normal(0, .09) + (.07, -.05)[i % 2] * g_, 29, 41, r.uniform(.7, 1.5), 7, 10, raide=.72, cornes=r.choice([0, 0, 1.6])); m.nu, m.nv, m.ep = 8, 11, .9; m.T *= np.array(jauni(r, .5), F32)
+        avant = rel.copie(); g_ = max(0, i - 6)
+        dx, dz = r.normal(0, 1.6) + (-1.1, 1.5)[i % 2] * g_ * .8, 1.0 + r.normal(0, 1.2) + 2.5 * g_
+        angle = ry + r.normal(0, .09) + (.07, -.05)[i % 2] * g_
+        # Le poids des numéros du dessus serre les plis du bas. Les derniers débordent du siège.
+        ep = r.uniform(.7, 1.5) * (.68 + .32 * i / 11)
+        m = draper(r, rel, cx + dx * c + dz * s, cz - dx * s + dz * c, angle, 29, 41, ep, 7, 10,
+                   raide=.72 - .05 * g_, cornes=r.choice([0, 0, 1.6]), feuillets=alea(6, 2, i))
+        m.nu, m.nv, m.ep = 8, 11, ep
+        m.T *= np.array(jauni(r, .5), F32)
         if i in (0, 1, 3, 5, 9): S.mettre(m)
         else: attente.append((m, lots['vrac-chaise'][k], 'vrac-chaise', k, avant)); k += 1
     for a in attente: numero(*a, rel)

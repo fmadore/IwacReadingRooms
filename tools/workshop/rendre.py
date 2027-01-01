@@ -1,4 +1,4 @@
-"""Rendu de contrôle dans Blender (Cycles). blender -b --factory-startup -noaudio -P rendre.py -- scene.npz matieres sortie.png reglages.json"""
+"""Rendu de contrôle dans Blender (Cycles). blender -b --factory-startup -noaudio --python-exit-code 1 -P rendre.py -- local/salle.npz local/mat local/vues papier.json"""
 import bpy, sys, json, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chemins import DATA

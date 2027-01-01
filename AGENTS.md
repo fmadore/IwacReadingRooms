@@ -173,6 +173,40 @@ The code and its comments are in French. The words that matter:
   aside: `{ documents: [identifiers], ordre: 'trouvaille' | 'date' }`) and `iwac-reading-rooms-liste` (list preferred).
   The page also reads the theme's `iwac-theme-preference`.
 
+## Checking paper and furniture in Blender
+
+Blender is available for offline modelling checks. Use the workshop's Cycles renderer to inspect a fold, contact
+shadow or clearance before spending time on the two light bakes. The scripts in `tools/workshop/` remain the
+source of the meshes. Work in centimetres, with `y` up and `z` towards the visitor. `rendre.py` converts to
+Blender's axes and metres. For a change to an existing object, use the same camera and light before and after.
+
+From `tools/workshop/`, use Python 3.12 or later with NumPy and Pillow. Run `matieres.py` once for `local/mat/`.
+Use a fresh output directory for each trial. On Windows check `Get-Command blender.exe` and the machine-wide
+installations under `$env:ProgramFiles\Blender Foundation`. Set `$env:BLENDER` to the full path of the executable
+if it is outside PATH. Keep portable installation paths out of the repository.
+
+```powershell
+$blender = if ($env:BLENDER) { $env:BLENDER } else { (Get-Command blender.exe).Source }
+$python = (Get-Command python.exe).Source  # Choose the interpreter with NumPy and Pillow.
+& $python salle.py local/essai
+if ($LASTEXITCODE) { throw 'Room assembly failed' }
+& $blender -b --factory-startup -noaudio --python-exit-code 1 -P rendre.py -- local/essai/salle.npz local/mat local/essai/vues papier.json
+```
+
+On macOS use the same Blender arguments with `/Applications/Blender.app/Contents/MacOS/Blender`.
+`papier.json` frames the chair, an edge seen nearly side-on and the open carton. Its two soft lights are for
+inspection. The browser adds the document images, lettering and actual room lighting. Blank covers in Cycles
+are expected. Check for floating sheets, intersecting folds, exposed seams and buried slips. Keep real text on
+the top surface and leave the backs and edges free of type. Give fine detail its own seed so it cannot change
+the next document or its place in a pile.
+
+Keep trial files under ignored `local/` and remove them when finished. `salle.py local/essai` isolates the preview
+mesh only. `cuire.py` reads `local/salle.npz` and `local/salle.json` and writes the room selected by `SALLE`.
+Run `python -m unittest test_papier` in the workshop to check seams, normals, repeatability and cover UVs.
+After changing geometry, bake both lights from the same mesh and refresh weights and previews. Check picking,
+movement and reading in the browser in both lights. At the chair and carton stops, try each of the seven and
+eight marked issues respectively. See the [workshop guide](tools/workshop/README.md).
+
 ## Tests
 
 - `tests/omeka/theme.spec.mjs` looks at the block in a browser, in IWAC-theme and in the theme Omeka ships: its colours

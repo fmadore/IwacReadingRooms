@@ -2,6 +2,16 @@
 
 All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning](https://semver.org/); dates are ISO 8601.
 
+## Unreleased
+
+### Changed
+
+- **Loose newspapers in the Togo room.** The papers on the chair settle into the seat and bend over its edge. In the pile and the open carton, the folds are rounded and the loose edges separate into layers.
+
+### Fixed
+
+- **Finding the papers on the chair.** Longer slips on the lower newspapers let readers reach an issue that was hidden below the others.
+
 ## 0.1.1 — 2026-12-30
 
 ### Fixed
