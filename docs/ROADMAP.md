@@ -19,12 +19,24 @@ The large room’s drawing assets total **12,966,755 bytes by day** and **12,804
 The public estimate of **16 MB** allows for the catalogue, engine and fonts. These are file sizes.
 Network compression, scans fetched on demand and texture memory need separate measurements.
 
+## Shelves and display rack
+
+The catalogue now opens each of the 16 bound titles at the bay with the most marked volumes.
+For *La Nation*, that puts 94 marked volumes in the chosen bay, up from 12 in the first bay.
+On phones the camera faces one stack and its slips. A reader who selects a bay directly stays there.
+The four-cover comparison opens *Islam Info* and *La Preuve* first. Both publications lead with
+events in everyday life. *ASSALAM* and *Al Maoulid Magazine* complete the selection.
+
+A browser check found selectable volumes for all 16 titles at 1280 × 800, 800 × 600 and 390 × 844.
+The changes add about 1.5 KB of camera positions. Geometry, textures and light maps are unchanged.
+A physical phone and a first-time reader session are still needed.
+
 ## Next checks in Grande Salle
 
 | Order | Work | Evidence to collect |
 |---|---|---|
 | 1 | Try the entrance, trolley and reading table with first-time readers in French and English. | In 30 seconds, can they find the trolley and distinguish the two dates? Repeat without 3D. Check Back and a previously saved table. |
-| 2 | Inspect the three shelving aisles, the display cabinet and the darkest pigeonholes at dusk. | Match day and evening views at 1280 × 800, 800 × 600 and 390 × 844. Confirm blue slips stay visible and the lightest covers keep their detail. |
+| 2 | Check whether readers can find an earlier year from the selected bay and return after opening a volume. | Match day and evening views at 1280 × 800, 800 × 600 and 390 × 844. Confirm blue slips stay visible and the lightest covers keep their detail. |
 | 3 | Study the spines at arm’s length. Check the tray lip against *La Nation* and the crease where each pile meets a divider. | Compare one workshop bay in Blender and in the browser. Preserve the location of every record, public or restricted. Evaluate triangle count and texture memory before extending the change across 1,138 volumes. |
 | 4 | Measure a cold start on a physical phone with a slow connection. | Record first usable list and first controllable frame separately. Check that opening one title fetches only its own details. Recover from an interrupted image request in place. |
 | 5 | Test the back door and the Togo link with a class. | Follow one feast across places and languages, then return. Record which titles readers can find again, whether the fictional setting is clear and whether the two personal tables remain separate. |

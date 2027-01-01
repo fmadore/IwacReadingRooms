@@ -67,6 +67,11 @@ python cuire.py jour nuit               # the real one
 node ../weights.mjs grande-salle && node ../previews.mjs grande-salle
 ```
 
+With `SALLE=grande-salle`, run `python grande_salle/monter.py --cadrages` from this folder to
+reframe the bound titles, pigeonholes, trolley and display rack using the existing geometry.
+It reads the baked `data/salle.json` and the existing stops, then writes only `data/stops.json`.
+Run the full assembly and lighting steps above when the furniture or its contents move.
+
 ## Set up
 
 Python 3.12 or later with `numpy` and `pillow`; `pandas`, `pyarrow` and `huggingface_hub` too for `donnees.py` and `construire.py`. Rust, for the light. Blender only to shape a component of the [kit](kit/README.md), or for `rendre.py`; placing one takes Python alone.

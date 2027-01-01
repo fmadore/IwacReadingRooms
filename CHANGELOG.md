@@ -6,6 +6,7 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 
 ### Added
 
+- In Grande Salle, compare the four covers on the display rack. The table opens *Islam Info* beside *La Preuve* and keeps *ASSALAM* and *Al Maoulid Magazine* within reach.
 - Follow the trolley from the entrance of Grande Salle to compare six newspapers on Tabaski in March 1999. Both the list and the drawing open *Notre Voie* alongside *Sidwaya*. The selection leaves the reader’s own table intact.
 - **A second, larger room for the other countries.** *The big room* holds the press of Côte d'Ivoire, Burkina Faso and Benin, and the Islamic periodicals of four countries: 6,686 press clippings and 1,417 issues. One half is in order: 1,138 bound volumes on three rows of steel shelving, state press and major private press first. The other half is not: 195 loose issues in pigeonholes, on tied bundles, in a box, on a counter and on a chair. The room says at its door that it exists in no city.
 - **Newspapers laid one at a time.** No pile in the big room is a block with a picture on its side. Each newspaper has its own fold, sheets, age and thickness; it rests on the one below, takes its shape, and sags where a shelf ends. Bundles tied with string rise to the ceiling, pigeonholes are packed with newspapers folded in four, someone was sorting on the counter, a sheet of kraft paper keeps the dust off a pile, and one box holds what nobody ever unrolled. No two piles are alike.
@@ -18,6 +19,7 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 
 ### Changed
 
+- The Grande Salle catalogue goes to the bay with the most marked volumes of each newspaper. Portrait views focus on one stack or a filled pigeonhole. The trolley and display rack are easier to read in both lights.
 - **Loose newspapers in the Togo room.** The papers on the chair settle into the seat and bend over its edge. In the pile and the open carton, the folds are rounded and the loose edges separate into layers.
 - Togo’s bound volumes have curved page edges and offset sections. Spine labels follow the raised bands of the binding. The light on the volumes and the open carton has been adjusted in the two views.
 - The trolley has a clearer view of both rows of bindings. Evening exposure now follows the trolley and the three Al Maoulid stands. The loading estimate and the four opening images reflect the finished room.

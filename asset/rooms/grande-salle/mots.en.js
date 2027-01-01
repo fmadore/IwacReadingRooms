@@ -79,6 +79,7 @@ export default {
       dessin: 'A wooden door with small frosted panes, in the pale green wall. A card on it reads “Autres salles”, other rooms. On the right, a red chair stacked with newspapers.',
     },
     vitrine: {
+      comparer: 'Compare the four covers', ouvrir: 'See the titles',
       nom: 'The display rack', mention: 'one issue per country',
       html: '<p>At the end of the cabinet, facing the door: four front pages of Islamic periodicals, from four countries. Three are first about everyday life: the roads, a flood, the start of the university year. The fourth remembers a sheikh.</p>',
       titreProches: 'The four front pages',
@@ -89,7 +90,7 @@ export default {
         { cle: 'iwac-issue-0000197', quand: '8 March 2009, Al Maoulid Magazine (Niger)', titre: 'Cinq ans déjà !' },
       ],
       note: 'These four front pages were chosen for the room. All the other issues are in the cabinet, title by title.',
-      cartel: ['The display rack', 'Four front pages, from four countries: the roads, a flood, the start of term, a remembrance.', 'Take one.'],
+      cartel: ['The display rack', 'Four countries, four periodicals.', 'What makes the front page?'],
       dessin: 'At the end of the periodicals cabinet, facing the door, a wooden display rack. Four issues stand on its two levels, their covers towards whoever comes in.',
     },
     etabli: {

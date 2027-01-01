@@ -36,6 +36,24 @@ for (const id of ROOMS) {
     }
   });
 
+  if (definition.coins?.some((k) => k.comparaison)) {
+    test(`${id}: guided comparisons start with two public images from the selection`, async () => {
+      for (const lang of ['fr', 'en']) {
+        const { model: m } = await openRoom(id, lang);
+        for (const corner of m.coins.filter((k) => k.comparaison)) {
+          const keys = corner.proches.map((q) => q.cle);
+          assert.ok(corner.comparer && corner.ouvrir, corner.id);
+          assert.equal(corner.comparaison.length, 2);
+          assert.equal(new Set(corner.comparaison).size, 2);
+          for (const key of corner.comparaison) {
+            assert.ok(keys.includes(key), key);
+            assert.ok(!sansImage(m.cles.get(key).objet), key);
+          }
+        }
+      }
+    });
+  }
+
   test(`${id}: the weights it announces are those of its files`, () => {
     for (const light of ['jour', 'nuit']) assert.equal(definition.poids[light], weigh(room, loaded(room, light)), `poids.${light} in definition.js: run « node tools/weights.mjs ${id} »`);
     const data = ['clippings', 'issues', 'piles', 'coins', 'stops', 'summaries.fr'].map((f) => `data/${f}.json`).concat('sources.json').filter(has);

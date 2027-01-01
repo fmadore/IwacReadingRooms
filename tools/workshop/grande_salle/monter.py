@@ -1,5 +1,6 @@
 """La grande salle, montée avec les composantes du kit (../kit) d'après les données.   SALLE=grande-salle python grande_salle/monter.py
 
+Pour régler uniquement les points de vue à partir de la salle déjà cuite, ajouter --cadrages.
 Lit volumes.json et vracs.json (donnees.py), data/issues.json ; écrit salle.npz et salle.json (chemins.MONTAGE), data/stops.json, et la place des couvertures dans data/issues.json.
 Le hasard est tiré avec des graines fixes : deux exécutions donnent la même salle.
 Ce qui est vrai : les titres, les années, les volumes où la collection a trouvé quelque chose, la date de chaque signet. Ce qui est inventé : la place de chaque chose.
@@ -187,7 +188,7 @@ def ranger(S, face, titres, vol, r, cle, nb=36, serre=1.0, debut=0):
 def carte(S, R, x, y, l, h, lignes, papier='#ece7da', z=34.75, rz=0.0, **k): S.mettre(R.m(panneau(S, l, h, S.texte(genre='bout', lignes=lignes, l=l, h=h, papier=papier, **k)).tr((x, y, z), rz=rz)))
 
 def rangees(S, vol):
-    lieux, sortis = {}, []
+    sortis = []
     for (cle, zc, pays, devant, derriere), g in zip(RANGEES, range(3)):
         r = hasard(1, g)
         for b, x in enumerate(TRAVEES): S.mettre(poser(f'travee-{(b + g) % 3 + 1}', (x, 0, zc), k=(1, 1, -1 if g == 1 else 1)))
@@ -209,14 +210,13 @@ def rangees(S, vol):
                         if cs: A_, B_ = R.pt(-49 if 0 in cs else 0, NIVEAUX[k] - 3.4, 2), R.pt(49 if 1 in cs else 0, NIVEAUX[k] + 32.5, 38); zone(f'titre-{t}', (A_[0], B_[0]), (A_[1], B_[1]), (A_[2], B_[2]), f'{c}{b + 1}')
                     # une fiche glissée dans l'étui, sur le chant de la tablette où commence cette suite : elle ne cache aucun volume
                     d, f = min(v[2] for v in q), max(v[2] for v in q); ans_ = f'{d}–{f}' if d != f else str(d); carte(S, R, (-26 if a[1] == 0 else 23.4) + r.normal(0, 1.2), NIVEAUX[a[0]] - 1.7, 22, 3.6, *(([NOM[t].upper(), ans_],) if t in LOGO else ([f'{NOM[t].upper()}  {ans_}'],)), z=ETUI, rz=r.normal(0, .005), **({'logo': LOGO[t]} if t in LOGO else {}))
-                b, k, _, _ = l[0]; R = face[b]; memes = [v for v in l if v[0] == b]; yc = np.mean([NIVEAUX[v[1]] + 16 for v in memes]); AR[f'titre-{t}'] = dict(AR[f'{c}{b + 1}']); AR[f'titre-{t}']['vise'] = arr(R.pt(0, np.clip(yc, 74, 150), 20)); lieux[t] = (R, b)
     # en tête de rangée, le carton imprimé : le pays, puis chaque face
     for (cle, zc, pays, devant, derriere) in RANGEES:
         ans = lambda t: f'{vol[t][0][0]}–{vol[t][-1][0]}'; l = [{CI: 'Côte d’Ivoire', BF: 'Burkina Faso', BJ: 'Bénin'}[pays], '']
         for t in devant + derriere: l += [NOM[t], ans(t)]
         S.mettre(panneau(S, 29, 46, S.texte(genre='pancarte', lignes=l, l=29, h=46, part=len(devant))).tr((0, 153, 2.3)).tr((-160.6, 0, zc), ry=H))
     for x in (-452, -190): S.mettre(boite(4, .7, 500, .15, 60, 'metal', 'z', couleur('#8a8d8c')).tr((x, .35, -30)))   # les rails
-    return lieux, sortis
+    return sortis
 
 # ---------------------------------------------------------------- ce qui attend, dans l'ordre : à relier, à classer
 
@@ -335,7 +335,7 @@ def vitrine(S, num):
     for k, (t, i, etage, x) in enumerate(VITRINE):
         q = next(q for q in num['titres'][t] if q[1] == i); assert q[7] and q[8] < 0, (t, i); q[8] = len(ORDRE) + k; l, h, j = T_[t]; h = q[10] if len(q) > 10 else h
         m, c = poser_une(r, q[8], l, h, False, (x, (3.2, 36.2)[etage] - 1.15, 3.1), a); S.mettre(R.m(m), S.objet(g='numero', k=f'iwac-issue-{i:07d}', n=str(q[3]), coin='vitrine', p=arr(R.pt(*c), 2), ry=0.0, rx=round(-(H - a), 4)))
-    arret('vitrine', (MEUBLE_X + 7, 86, MEUBLE_Z + 116), (MEUBLE_X, 48, MEUBLE_Z + 4), 46, ((MEUBLE_X + 3, 90, MEUBLE_Z + 134), (MEUBLE_X, 46, MEUBLE_Z + 4), 54)); zone('vitrine', (MEUBLE_X - 30, MEUBLE_X + 30), (0, 79), (MEUBLE_Z, MEUBLE_Z + 9))
+    zone('vitrine', (MEUBLE_X - 30, MEUBLE_X + 30), (0, 79), (MEUBLE_Z, MEUBLE_Z + 9))
 t_cle = lambda t: t   # la clé d'un périodique est son identifiant
 def cases_des_disques():
     """La case de la pochette de chaque enregistrement dans la planche des couvertures, après celles des périodiques ; et celle de la pochette nue, pour ceux dont la photographie n'est pas en ligne."""
@@ -515,6 +515,8 @@ def enregistrements(S, R):
 
 # ---------------------------------------------------------------- lire
 
+CHARIOT_XZ = 134, 238
+
 def lecture(S, sortis, seul):
     r = hasard(9); cx, cz, y = 285, -60, 76.2; S.mettre(poser('table-longue', (cx, 0, cz), teinte=bois('table')))
     for x, z, a, k in ((214, 14, np.pi + .1, 1), (292, 24, np.pi - .16, 2), (366, 10, np.pi + .3, 1), (238, -130, .06, 2), (330, -128, -.2, 1)): S.mettre(poser(f'chaise-lattes-{k}', (x, 0, z), ry=a, teinte=bois('chaise')))
@@ -522,11 +524,11 @@ def lecture(S, sortis, seul):
     a, b, d = lampe(); ry, penche = 3.867, .42; pied = np.array([cx - 42, 76, cz - 35]); S.mettre(a.tr(pied, ry=ry)); p = pied + rot(ry) @ d; lampe_(S, b.tr((0, -10.5, 0)).tr((0, 0, 0), rz=penche).tr(p, ry=ry), 'ampoule', p, vise=arr(rot(ry) @ [np.sin(penche), -np.cos(penche), 0], 4))
     m = poser('registre-ouvert'); v = np.unique(m.F[m.M == NUM['texte']]); g = m.P[v, 0] < 0; n = [S.texte(genre='registre', lignes=l, l=27.4, h=38.8) for l in PAGES]; m.UV[v] = np.stack([np.where(g, n[0], n[1]) + .002 + .996 * np.clip((np.abs(m.P[v, 0]) - .4) / 27.4 * np.where(g, -1, 1) + g, 0, 1), np.clip((19.4 - m.P[v, 2]) / 38.8, 0, 1)], 1); S.mettre(m.tr((cx - 86, y, cz + 4), ry=.10)); S.mettre(crayon().tr((cx - 84, y, cz - 25), ry=.16))
     # le chariot des volumes sortis, sur le chemin de la table, les dos vers la porte. Ils s'appuient au rebord des plateaux : on les lit tous
-    X, Z, A_ = 134, 238, .22; S.mettre(poser('chariot', (X, 0, Z), ry=A_)); R = Repere(X, Z, A_); h = [0.0, 0.0, 0.0]; pente = -.088
+    X, Z = CHARIOT_XZ; A_ = .22; S.mettre(poser('chariot', (X, 0, Z), ry=A_)); R = Repere(X, Z, A_); h = [0.0, 0.0, 0.0]; pente = -.088
     for j, (t, an, trim, docs, T, c) in enumerate(sortis):
         teinte = np.array(toile(c)); k = (0, 0, 1, 1, 2, 2)[j]; x, y = (-22.6, 22.2, -3)[k] - (0, 0, 2.2, 1.2, 0, -1.4)[j] + r.normal(0, .4), (87.55, 87.55, 52.55)[k]; a = (.03, .09, -.08)[k] + (.045, -.055)[j % 2] + r.normal(0, .02); f = f'volume-{t}-{an}-t{trim}'; m = volume_(S, r, t, an, trim, docs, j + 1, T, teinte, j % 3, encre_(teinte), sorti=True)
         S.mettre(R.m(m.tr((0, h[k], 15.4)).tr((x, y, -9.2), rx=pente, ry=a)), S.objet(g='volume', k=f, T=T, genre='toile', teinte=arr(teinte, 4), p=arr(R.pt(*(rot(a, pente) @ np.array([0, h[k], 15.4]) + [x, y, -9.2])), 2), ry=round(float(A_ + a), 4), a='chariot', signets=[f'iwac-article-{w[0]:07d}' for w in docs])); h[k] += T + .06
-    arret('chariot', (X + 32, 144, Z + 112), (X, 55, Z), 49); zone('chariot', (X - 50, X + 50), (0, 104), (Z - 34, Z + 34))
+    zone('chariot', (X - 50, X + 50), (0, 104), (Z - 34, Z + 34))
     ks = [numero(S, r, seul, 'vrac-chariot', 0, R, Tas(96, 52, 17.6, (-43, 43, -21.5, 21.5)), 24, 1, .3, [1, 0], 3, 1.2, 900, True)]; arret('vrac-chariot', (X + 50, 118, Z + 98), (X + 18, 24, Z), 34); zone('vrac-chariot', (X - 4, X + 46), (16, 24), (Z - 30, Z + 26))
     # le poste où se lit la presse en ligne, tourné vers la porte, et les enregistrements du Nigeria
     R = Repere(402, -300); S.mettre(R.m(poser('bureau', teinte=bois('bureau'), usure=.6))); q, a = R.pt(10, 75.2, -12), -.25; ecran_(S, 'ecran', q, a); en_ligne(S, q, a); S.mettre(R.m(poser('clavier', (4, 75.2, 14), ry=-.05))); S.mettre(R.m(poser('souris', (32, 75.2, 14), ry=.2))); S.mettre(R.m(poser('chaise-tissu-2', (8, 0, 54), ry=np.pi - .5))); S.mettre(debout(2.8, 1.7, 0).tr((17, 46.4, -4.4), rx=-.09).tr(q, ry=a)); fils(S, R, q, a)
@@ -566,17 +568,76 @@ def repartir(vr):
     o['vrac-chaise'] = reste_[i:]; o['vrac-carton'] = reunis; isl.sort(key=lambda e: (-sum(q[0] == e[0] for q in isl), e[0], e[1])); o['vrac-meuble'] = isl; o['seuls'] = seuls; assert sum(len(q) for q in o.values()) == len(T) and 4 <= len(o['vrac-chaise']) <= 14, {k: len(q) for k, q in o.items()}; return o
 
 NUMERISEES = 0
+def cadrages(objets):
+    """Les arrêts du catalogue se règlent sur les volumes marqués. Un clic dans la pièce garde sa travée."""
+    titres, casiers = {}, {}
+    for o in objets:
+        if o.get('g') == 'volume' and o.get('a') in AR and o['a'] != 'chariot' and o['signets']:
+            titre = re.fullmatch(r'volume-(.+)-\d{4}(?:-t\d)?', o['k'])[1]
+            titres.setdefault(titre, {}).setdefault(o['a'], []).append(o)
+        elif o.get('tas', '').startswith('vrac-casiers-'):
+            casiers.setdefault(o['tas'], []).append(o['pose'][0])
+
+    if set(titres) != set(UNITE):
+        raise ValueError(f'Titres à vérifier avant de cadrer les rayonnages : {set(UNITE) ^ set(titres)}')
+    for t, travees in titres.items():
+        # Chaque dos que l'on peut tirer compte une fois, quel que soit le nombre de signets.
+        volumes = max(travees.values(), key=len)
+        sens = 1 if np.cos(volumes[0]['ry']) > 0 else -1
+        z = np.median([v['p'][2] for v in volumes]) + sens * 15
+        milieu = np.mean([v['p'][0] for v in volumes])
+        recul = 112 if abs(AR[volumes[0]['a']]['oeil'][2] - z) > 130 else 92
+        # Un titre qui tient sur une ou deux tablettes se regarde de plus près.
+        champ = 44 if np.ptp([v['p'][1] for v in volumes]) < 72 else 60
+        # En portrait il ne reste de place que pour une pile et les signets qui sortent à sa droite.
+        def vue(lot, portrait):
+            x = np.mean([v['p'][0] for v in lot]) + sens * (4 if portrait else 0)
+            y = np.median([v['p'][1] + v['T'] / 2 for v in lot])
+            haut = np.clip(y + 17, 60, 158)
+            return (x + 6 * sens, haut, z + sens * recul), (x, y - (15 if portrait else 6), z), champ
+        piles = [[v for v in volumes if (v['p'][0] < milieu) == cote] for cote in (True, False)]
+        pile = max(piles, key=len) if np.ptp([v['p'][0] for v in volumes]) > 30 else volumes
+        arret('titre-' + t, *vue(volumes, False), vue(pile, True))
+
+    for cle, xs in casiers.items():
+        cx = AR[cle]['oeil'][0]
+        # La case la plus fournie, au plus près du milieu du meuble. Une case fait 32,6 cm.
+        x = max(xs, key=lambda a: (sum(abs(b - a) < 16 for b in xs), -abs(a - cx)))
+        arret(cle, (cx, 142, -588), (cx, 119, Z0 + 30), 62,
+              ((x, 139, -612), (x, 106, Z0 + 30), 54))
+
+    # Les unes du bas et le titre des deux volumes jaunes restent au-dessus du cartel.
+    arret('vitrine', (MEUBLE_X + 5, 68, MEUBLE_Z + 116), (MEUBLE_X - 10, 36, MEUBLE_Z + 4), 47,
+          ((MEUBLE_X + 3, 70, MEUBLE_Z + 98), (MEUBLE_X, 36, MEUBLE_Z + 4), 50))
+    x, z = CHARIOT_XZ
+    arret('chariot', (x + 30, 118, z + 123), (x - 5, 58, z), 46,
+          ((x + 34, 123, z + 141), (x, 54, z), 52))
+
 def construire():
     global NUMERISEES
     S = Salle(); vol, vr = lire('volumes.json'), lire('vracs.json'); NUMERISEES = sum(any(q[1] for q in docs) for l in vr.values() for _, docs in l); num = json.load(open(os.path.join(DATA, 'issues.json'), encoding='utf-8'))
-    eclairage(S); piece(S); etabli(S); _, sortis = rangees(S, vol); au_dessus(S); a_relier(S, hasard(11)); periodiques(S, num); vitrine(S, num); lots = repartir(vr)
+    eclairage(S); piece(S); etabli(S); sortis = rangees(S, vol); au_dessus(S); a_relier(S, hasard(11)); periodiques(S, num); vitrine(S, num); lots = repartir(vr)
     tas = casiers(S, lots) | comptoir(S, lots['vrac-comptoir']) | liasses_en_colonnes(S, lots['vrac-liasses']) | fond_a_droite(S, lots['vrac-carton'], lots['vrac-chaise'], lots['seuls']) | sur_le_meuble(S, lots['vrac-meuble']); lampe, ks = lecture(S, sortis, lots['seuls'][3]); tas['vrac-chariot'] = ks; porte_du_fond(S)
     arret('salle', (198, 158, 462), (14, 100, 0), 60, ((198, 158, 462), (70, 88, 120), 46)); arret('table', (285, 134, 27), (285, 77, -57), 42); m = fusion(S.m); assert len(UNES) == NUMERISEES
+    cadrages(S.obj)
     return m, dict(objets=S.obj, decor=S.decor, notes=S.notes, textes=S.txt, tas=tas, lampe=lampe, lampes=LAMPES, zones=ZONES, soleil=arr(SOLEIL, 5), piece=[X0, X1, Z0, Z1, HAUT], fenetres=FEN), num
 
+def enregistrer_arrets():
+    with open(os.path.join(DATA, 'stops.json'), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(dict(sorted(AR.items())), f, separators=(',', ':'))
+        f.write('\n')
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--cadrages']:
+        def donnees(nom):
+            with open(os.path.join(DATA, nom), encoding='utf-8') as f:
+                return json.load(f)
+        AR.update(donnees('stops.json'))
+        cadrages(donnees('salle.json')['objets'])
+        enregistrer_arrets()
+        sys.exit()
     t = time.time(); os.makedirs(MONTAGE, exist_ok=True); m, j, num = construire(); np.savez(os.path.join(MONTAGE, 'salle.npz'), **{k: getattr(m, k) for k in ('P', 'N', 'UV', 'F', 'M', 'T', 'U', 'O')})
     ecrire = lambda q, *p, **k: open(os.path.join(*p), 'w', encoding='utf-8', newline='\n').write(json.dumps(q, ensure_ascii=False, **k) + ('\n' if k else '')); ecrire(j, MONTAGE, 'salle.json')
-    ecrire({k: AR[k] for k in sorted(AR)}, DATA, 'stops.json', separators=(',', ':')); ecrire_lignes(os.path.join(DATA, 'issues.json'), num, True)
+    enregistrer_arrets(); ecrire_lignes(os.path.join(DATA, 'issues.json'), num, True)
     print(len(m.P), 'sommets', len(m.F), 'faces', len(j['objets']), 'objets', len(j['textes']), 'textes', len(UNES), '+', len(TETES), 'unes', len(LAMPES), 'lampes', len(j['notes']), 'notes', round(time.time() - t, 1), 's  nan', int(np.isnan(m.P).any(1).sum() + np.isnan(m.N).any(1).sum())); print({MATIERES[i]: int((m.M == i).sum()) for i in np.unique(m.M)}); print({k: len(v) for k, v in j['tas'].items()})
     P = m.P; print('hors de la pièce', int(((P[:, 0] < X0 - 1) | (P[:, 0] > X1 + 60) | (P[:, 2] < Z0 - 20) | (P[:, 2] > Z1 + 20) | (P[:, 1] < -1) | (P[:, 1] > HAUT + .5)).sum()))

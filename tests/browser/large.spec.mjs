@@ -53,14 +53,14 @@ for (const id of ROOMS) {
     }
   });
 
-  for (const K of model.coins.filter((x) => x.depart && x.comparaison)) {
+  for (const K of model.coins.filter((x) => x.comparaison)) {
     test(`${id}: compare the documents at ${K.id} without changing a saved table`, async ({ page }) => {
       await asList(page);
       const key = `iwac-reading-rooms-${id}-table`, saved = JSON.stringify({ documents: [issue.f], ordre: 'date' });
       await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, saved]);
-      await page.goto(url);
+      await page.goto(K.depart ? url : `${url}#${K.id}`);
       const list = page.locator('#contenu');
-      await list.getByRole('link', { name: K.depart }).click();
+      if (K.depart) await list.getByRole('link', { name: K.depart }).click();
       await list.getByRole('link', { name: K.comparer }).click();
       await expect(list.locator('.garde a').first()).toHaveAttribute('href', `#${K.comparaison[0]}`);
       await expect(list.locator('.decotes > li')).toHaveCount(K.proches.length - 1);

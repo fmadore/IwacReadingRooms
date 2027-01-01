@@ -88,6 +88,7 @@ export default {
       dessin: 'Une porte de bois à petits carreaux dépolis, dans le mur vert d’eau. Un carton y est collé : « Autres salles ». À droite, une chaise rouge chargée de journaux.',
     },
     vitrine: {
+      comparer: 'Comparer les quatre unes', ouvrir: 'Voir les titres',
       nom: 'Le présentoir', mention: 'un numéro par pays',
       html: '<p>Au bout du meuble, face à la porte : quatre unes de périodiques islamiques, de quatre pays. Trois parlent d’abord de la vie de tous les jours : la route, une inondation, la rentrée à l’université. La quatrième se souvient d’un cheikh.</p>',
       titreProches: 'Les quatre unes',
@@ -98,7 +99,7 @@ export default {
         { cle: 'iwac-issue-0000197', quand: '8 mars 2009, Al Maoulid Magazine (Niger)', titre: 'Cinq ans déjà !' },
       ],
       note: 'Ces quatre unes ont été choisies pour la salle. Tous les autres numéros sont dans le meuble, titre par titre.',
-      cartel: ['Le présentoir', 'Quatre unes, de quatre pays : la route, une inondation, la rentrée, un souvenir.', 'Prenez-en une.'],
+      cartel: ['Le présentoir', 'Quatre pays, quatre périodiques.', 'Quels sujets font la une ?'],
       dessin: 'Au bout du meuble des périodiques, face à la porte, un présentoir de bois. Quatre numéros y sont debout, sur deux étages, leur couverture vers qui entre.',
     },
     etabli: {

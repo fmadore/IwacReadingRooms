@@ -95,3 +95,23 @@ for (const id of ROOMS) {
     }
   });
 }
+
+test('grande-salle: catalogue views face the bay with the most marked volumes of each title', async () => {
+  const { model, json } = await openRoom('grande-salle');
+  const stops = json('data/stops.json'), { objets, zones } = json('data/salle.json');
+  const bays = new Set(zones.map((z) => z.arret).filter(Boolean));
+  const shelved = new Map(objets.filter((o) => o.g === 'volume' && bays.has(o.a)).map((o) => [o.k, o]));
+  for (const t of model.titres.filter((title) => title.volumes.length)) {
+    const books = t.volumes.map((v) => shelved.get(v.id)).filter((v) => v?.signets.length);
+    const byBay = Object.values(Object.groupBy(books, (v) => v.a));
+    const most = Math.max(...byBay.map((l) => l.length));
+    const main = stops[`titre-${t.id}`];
+    for (const view of [main, main.debout]) {
+      // Allow half a bay in landscape, half a stack in portrait, and one shelf vertically.
+      const [x, y, z] = view.vise;
+      assert.ok(byBay.some((l) => l.length === most && l.some(({ p: [a, b, c] }) => (
+        Math.abs(x - a) < (view === main ? 32 : 12) && Math.abs(y - b) < 40 && Math.abs(z - c) < 22
+      ))), `${t.nom} at ${view.vise}`);
+    }
+  }
+});
