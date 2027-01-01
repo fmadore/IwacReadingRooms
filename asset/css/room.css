@@ -368,14 +368,30 @@ details .note li+li{margin-top:.3rem}
 .unes{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.2rem,1fr));gap:1.25rem .9rem;border-top:1px solid var(--encre);padding-top:1rem}
 .unes a{display:block;text-decoration:none}
 .mini{display:block;aspect-ratio:256/362;border:1px solid var(--bord-fort);background:var(--creux) var(--planche) calc(var(--c)*100%/max(var(--colonnes) - 1,1)) calc(var(--r)*100%/max(var(--rangs) - 1,1))/calc(var(--colonnes)*100%) calc(var(--rangs)*100%) no-repeat}
+/* Le dessin décode la planche à l’envers. Éviter une deuxième copie pour la fiche, et ne rien demander quand elle est fermée. */
+.mini.separee{background:var(--creux)}
+.app:is(.liste,.ouverte) .mini.separee:not([data-la]){background:var(--creux) var(--vignette) center/100% 100% no-repeat}
 .mini.disque{aspect-ratio:1;background-size:calc(var(--colonnes)*100%) calc(var(--rangs)*141.40625%);background-position-y:calc(var(--r)*141.40625%/(var(--rangs)*1.4140625 - 1))}/* une pochette est carrée : le haut de sa case ; dessous, il n'y a que sa matière (tools/workshop/kit/disques.py) */
 .mini.hachuree:not([data-la]){background:var(--hachures),var(--creux)}
-canvas.mini{width:100%;object-fit:contain}/* une couverture n'a pas toujours la forme des autres : jamais étirée */
+.mini[data-la]{background:none}
+:is(canvas,img).mini{width:100%;object-fit:contain}/* une couverture n'a pas toujours la forme des autres : jamais étirée */
 .unes a:hover .mini{border-color:var(--encre);outline:1px solid var(--encre)}
 .unes .designe .mini{outline:3px solid var(--bleu)}
 .unes b{display:block;margin-top:.45rem;font:600 1.0625rem/1.25 var(--etroit)}
 .unes span{display:block;font:500 .875rem/1.35 var(--outil);color:var(--encre-claire)}
 .unes small{display:block;margin-top:.2rem;font:400 .9375rem/1.35 var(--texte);color:var(--encre)}
+.entete-unes{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+.contenu>.presentoir{margin-top:1rem}
+.presentoir{grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--filet);padding-bottom:1rem}
+.presentoir b{font-size:1.1875rem}
+.presentoir small{margin-top:.45rem;text-wrap:pretty}
+.presentoir a:hover b{text-decoration:underline;text-underline-offset:.15em}
+@container (max-width:38rem){.presentoir{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:19rem){
+  .presentoir{grid-template-columns:minmax(0,1fr)}
+  .presentoir a{display:grid;grid-template-columns:30% minmax(0,1fr);gap:.75rem;align-items:start}
+  .presentoir b{margin-top:0}
+}
 .une{display:none;margin:.9rem 0 0}
 /* le logo d'un titre garde son papier blanc, le jour comme le soir */
 .logo{display:block;width:auto;height:auto;max-width:min(100%,16rem);max-height:5.6rem;padding:.35rem;background:#fff;border:1px solid var(--bord-fort)}

@@ -59,6 +59,7 @@ python grande_salle/monter.py           # under a minute: each newspaper is laid
 python grande_salle/images.py unes vrac  # the covers and loose clippings it chose to show, when they are new
 node imprime.mjs feuilles grande-salle  # the front pages whose image is not public
 python grande_salle/planches.py         # covers, disc sleeves and loose clippings, in the order monter.py gave them
+node grande_salle/vignettes.mjs         # individual public covers for the list, from img/unes.webp alone (Playwright Chromium)
 python cuire.py --marche                # where one can walk, and how far each stop stands from what blocks the way
 python grande_salle/sol.py              # the worn path
 python cuire.py --voir                  # what can be seen from anywhere one can stand, and what the room will weigh

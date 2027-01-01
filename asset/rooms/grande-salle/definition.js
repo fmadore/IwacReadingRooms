@@ -134,7 +134,7 @@ export default {
     'Al Maoulid Magazine (arabe)': { f: 'logos/al-maoulid-magazine-arabe.webp', l: 460, h: 149 },
   },
   /** Les couvertures que l'on voit, au pupitre de chaque titre puis dans la vitrine, sur une seule image (img/unes.webp) : le rang est en neuvième position dans issues.json. À leur suite, les pochettes des enregistrements : leur rang est le dernier nombre de chacun, dans coins.json. */
-  planche: { colonnes: 9, rangs: 10, l: 256, h: 362 },
+  planche: { colonnes: 9, rangs: 10, l: 256, h: 362, vignettes: 'img/vignettes' },
   /** Trop de documents pour tout donner d'avance : les résumés, l'adresse des images et les sommaires viennent titre par titre. */
   parties: true,
   /** La fiche d'un document cite ce que d'autres titres ont publié la même semaine, d'abord dans un autre pays. */

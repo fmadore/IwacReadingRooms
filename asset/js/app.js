@@ -119,6 +119,7 @@ const ouverte = () => listeSeule() || (!etat.pres && (voulu ?? dOffice()));
 function ecrire() {
   const route = chemin(etat), taille = (t) => t.dataset.image + ('petite' in t.dataset ? ' petite' : '');
   const dessinees = new Map([...contenu.querySelectorAll('canvas[data-la]')].map((t) => [taille(t), t]));
+  veille.disconnect(); // ne pas conserver les vignettes hors écran de la fiche précédente
   contenu.innerHTML = fiches.fiche(etat); espacer(contenu); designe = null; nommerHeure(); compter();
   for (const nom of deplies.get(etat.cle) || []) deplier(nom);
   for (const t of contenu.querySelectorAll('canvas[data-image]')) {
@@ -329,13 +330,20 @@ const decrire = () => canevas.setAttribute('aria-label', fiches.dessin(pourScene
 const veille = new IntersectionObserver((l) => { for (const { isIntersecting, target } of l) if (isIntersecting) peindre(target); }, { root: fiche, rootMargin: '300px' });
 let finesse = Promise.resolve(); // les fines viennent l'une après l'autre : le site les taille à la demande, et une table en demande huit
 async function peindre(t) {
-  veille.unobserve(t); if ('prise' in t.dataset) return;
+  veille.unobserve(t); if (!t.isConnected || 'prise' in t.dataset) return;
   t.dataset.prise = '';
   const f = t.dataset.image, petite = 'petite' in t.dataset, poser = (i) => { t.width = i.width; t.height = i.height; t.getContext('2d').drawImage(i, 0, 0); i.close(); t.dataset.la = ''; };
   try { poser(await lireImage(f, { petite })); } catch {
     // elle n'a pas pu être mise au net ici : on montre l'image telle quelle, quand elle peut l'être
     const src = telleQuelle(f);
-    if (src && t.isConnected) t.replaceWith(Object.assign(new Image(), { src, alt: t.getAttribute('aria-label') ?? '', className: t.className }));
+    if (src && t.isConnected) {
+      const secours = new Image();
+      secours.alt = t.getAttribute('aria-label') ?? '';
+      if (petite) secours.className = 'mini';
+      // Garder la vignette en cas de coupure du réseau, même si ce second essai échoue.
+      secours.onload = () => { if (t.isConnected) { secours.dataset.la = ''; t.replaceWith(secours); } };
+      secours.src = src;
+    }
     return;
   }
   if (!petite && aPlusFin(f)) finesse = finesse.then(async () => { if (t.isConnected) try { poser(await lireImage(f, { fine: true })); } catch { /* la petite reste */ } });

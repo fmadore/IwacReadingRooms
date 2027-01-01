@@ -31,6 +31,20 @@ A browser check found selectable volumes for all 16 titles at 1280 Ã— 800, 800 Ã
 The changes add about 1.5 KB of camera positions. Geometry, textures and light maps are unchanged.
 A physical phone and a first-time reader session are still needed.
 
+### Browsing by cover
+
+The display rack now leads with the four public covers in both the list and the 3D panel.
+The captions use the issue dates and countries from the catalogue. The original French headlines
+stay in French on the English page. The layout fits four columns on desktop, two at 390 px and
+one with text alongside the image at 320 px.
+
+The workshop makes 38 WebP previews from the public covers in the drawing. They add 476,280 bytes
+to the module on disk. The list index requests none of them. On the local browser fixture with
+caching disabled, the four rack previews totalled 49,410 bytes. Opening *Islam Info* of
+11 December 2013 directly in list mode requested a 14,006-byte preview in place of the
+1,289,172-byte sheet. The full scan still comes from IWAC on demand and is excluded from these
+figures. In 3D the sheet loads once, even with the panel open.
+
 ## Next checks in Grande Salle
 
 | Order | Work | Evidence to collect |

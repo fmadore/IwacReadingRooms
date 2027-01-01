@@ -54,6 +54,32 @@ for (const id of ROOMS) {
   });
 
   for (const K of model.coins.filter((x) => x.comparaison)) {
+    if (definition.planche?.vignettes && K.proches.every((q) => model.cles.get(q.cle)?.type === 'numero')) {
+      test(`${id}: the rack and its issues open without the drawing sheet`, async ({ page, images }) => {
+        const asked = new Set(), keys = K.proches.map((q) => q.cle);
+        page.on('request', (r) => {
+          const path = new URL(r.url()).pathname;
+          if (path.includes('/vignettes/') || path.endsWith('/unes.webp')) asked.add(path.split('/').pop());
+        });
+        await page.goto(`${url}?list=1#${K.id}`);
+        const covers = page.locator('.presentoir a');
+        await expect(covers).toHaveCount(keys.length);
+        await expect.poll(() => [...asked].sort()).toEqual(keys.map((k) => `${k}.webp`).sort());
+        expect(images).toEqual([]);
+        for (const [width, columns] of [[1280, 4], [390, 2], [320, 1]]) {
+          await page.setViewportSize({ width, height: 800 });
+          await expect.poll(() => covers.evaluateAll((links) => new Set(links.map((a) => a.offsetLeft)).size)).toBe(columns);
+          expect(await page.locator('.fiche').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+        }
+        await expect(covers.first().locator('small')).toHaveAttribute('lang', 'fr');
+        await covers.first().click();
+        await expect(page.locator('.une canvas[data-la], .une img')).toBeVisible();
+        expect(asked.has('unes.webp')).toBe(false);
+        await page.goBack();
+        await expect(covers.first()).toBeFocused();
+      });
+    }
+
     test(`${id}: compare the documents at ${K.id} without changing a saved table`, async ({ page }) => {
       await asList(page);
       const key = `iwac-reading-rooms-${id}-table`, saved = JSON.stringify({ documents: [issue.f], ordre: 'date' });

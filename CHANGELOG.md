@@ -6,6 +6,7 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 
 ### Added
 
+- Browse the four front pages on Grande Salle’s display rack in the list and the 3D panel. In list mode each public cover on the stands, rack or piles has its own small preview. Opening one no longer downloads the full sheet of covers and disc sleeves.
 - In Grande Salle, compare the four covers on the display rack. The table opens *Islam Info* beside *La Preuve* and keeps *ASSALAM* and *Al Maoulid Magazine* within reach.
 - Follow the trolley from the entrance of Grande Salle to compare six newspapers on Tabaski in March 1999. Both the list and the drawing open *Notre Voie* alongside *Sidwaya*. The selection leaves the reader’s own table intact.
 - **A second, larger room for the other countries.** *The big room* holds the press of Côte d'Ivoire, Burkina Faso and Benin, and the Islamic periodicals of four countries: 6,686 press clippings and 1,417 issues. One half is in order: 1,138 bound volumes on three rows of steel shelving, state press and major private press first. The other half is not: 195 loose issues in pigeonholes, on tied bundles, in a box, on a counter and on a chair. The room says at its door that it exists in no city.

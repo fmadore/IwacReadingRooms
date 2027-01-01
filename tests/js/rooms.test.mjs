@@ -63,6 +63,16 @@ for (const id of ROOMS) {
 
   test(`${id}: every picture it holds is used`, () => {
     const used = new Set(['jour', 'nuit'].flatMap((light) => [...loaded(room, light), `img/apercu-${light}.webp`, `img/apercu-${light}-large.webp`]));
+    const previews = definition.planche?.vignettes;
+    if (previews) {
+      used.add(previews);
+      const expected = model.numeros.filter((x) => x.u >= 0 && !sansImage(x)).map((x) => `${x.f}.webp`);
+      assert.deepEqual(fs.readdirSync(file(previews)).sort(), expected.sort(), 'only public covers from the drawing');
+      for (const name of expected) {
+        const bytes = fs.statSync(file(`${previews}/${name}`)).size;
+        assert.ok(bytes > 0 && bytes <= 24 * 1024, `${name}: ${bytes} bytes`);
+      }
+    }
     for (const f of fs.readdirSync(file('img'))) assert.ok(used.has(`img/${f}`), `img/${f}`);
     // A masthead comes when a page shows it: its file is there, and a title of the room bears its name.
     ouvrirLieu(definition);

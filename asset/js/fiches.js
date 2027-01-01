@@ -66,11 +66,20 @@ export function creerFiches(modele, T, M, visite) {
   const exemplaires = (l, entete) => `<div class="chrono">${l.map((e) => `<h3>${h(entete(e))}</h3><ul>${e.coupures.map((c) => `<li>${lienCoupure(c)}</li>`).join('')}</ul>`).join('')}</div>`;
   const suite = (entrees, salle = '') => { const L = entrees.filter(Boolean); return L.length ? `<ul class="suite">${L.map(({ cle, quand, titre, l }) => `<li><a href="${h(salle)}#${h(cle)}"><span>${h(quand)}</span><b${l ? lang(l) : ''}>${h(titre)}</b></a></li>`).join('')}</ul>` : ''; };
 
-  /** La une d'un numéro, en petit : découpée dans l'image que la salle utilise aussi ; dans une grande salle, demandée à la collection quand on l'approche ; sans couverture publique, des hachures. */
+  /** Une couverture en petit : vignette locale ou case de la planche du dessin. Les autres viennent de la collection quand on les approche. */
   const surPlanche = (x) => x.u >= 0 && LIEU.planche && !LIEU.planche.vide;
-  const casier = (x) => `style="--c:${x.u % LIEU.planche.colonnes};--r:${Math.floor(x.u / LIEU.planche.colonnes)}"`;
-  const mini = (x) => (surPlanche(x) ? `<i class="mini" aria-hidden="true" ${casier(x)}></i>`
-    : sansImage(x) ? '<i class="mini hachuree" aria-hidden="true"></i>' : `<canvas class="mini hachuree" data-image="${h(uneDe(x))}" data-petite width="141" height="200" aria-hidden="true"></canvas>`);
+  const casier = (x) => `--c:${x.u % LIEU.planche.colonnes};--r:${Math.floor(x.u / LIEU.planche.colonnes)}`;
+  const vignette = (x) => {
+    const dossier = LIEU.planche.vignettes;
+    if (!dossier || sansImage(x)) return `class="mini" style="${casier(x)}"`;
+    const url = adresse(`${dossier}/${x.f}.webp`);
+    return `class="mini separee" style="${casier(x)};--vignette:url(&quot;${h(url)}&quot;)"`;
+  };
+  const mini = (x) => {
+    if (sansImage(x) && (!surPlanche(x) || LIEU.planche.vignettes)) return '<i class="mini hachuree" aria-hidden="true"></i>';
+    if (surPlanche(x)) return `<i aria-hidden="true" ${vignette(x)}></i>`;
+    return `<canvas class="mini hachuree" data-image="${h(uneDe(x))}" data-petite width="141" height="200" aria-hidden="true"></canvas>`;
+  };
   const unes = (L) => `<ol class="unes">${L.map((x) => { const deja = vu(x.f) ? T.dejaOuvert : ''; return `<li><a href="#${h(x.f)}"${deja && ' class="vu"'}>${mini(x)}<b>${h(maj(T.numeroDit(x)))}</b>${x.n || deja ? `<span>${h([x.n && T.dateLongue(x.date), deja].filter(Boolean).join(', '))}</span>` : ''}${x.une ? `<small${francais}>${h(x.une)}</small>` : ''}</a></li>`; }).join('')}</ol>`;
   /** Une image de la collection, que la page dessine quand on l'approche : app.js, « peindre ». l, ht : sa taille sur le papier. */
   const indisponible = (nom) => `<p class="note">${h(T.indisponible[nom])}</p><p class="gestes"><button type="button" data-reessayer="${nom}">${h(T.reessayer[nom])}</button></p>`;
@@ -168,6 +177,13 @@ export function creerFiches(modele, T, M, visite) {
   const documentDe = (q) => { const x = modele.cles.get(q.cle); return ['coupure', 'numero'].includes(x?.type) ? x.objet : null; };
   const mene = (K) => (K.proches || []).some(documentDe);
   const ditesEn = (L) => L.map((q) => ({ l: documentDe(q)?.l, ...q })); // un titre garde sa langue dans la page de l'autre
+  // Sur un présentoir, les légendes suivent les notices, y compris si une date se précise.
+  function presentoir(K) {
+    return `<h3 class="visuel">${h(K.titreProches)}</h3><ul class="unes presentoir">${K.proches.map((q) => {
+      const x = documentDe(q);
+      return `<li><a href="#${h(q.cle)}">${mini(x)}<div><b>${h(x.titre.nom)}</b><span>${h(paysDe(x.titre))}</span><span>${h(T.dateLongue(x.date))}</span><small${lang(x.l)}>${h(q.titre)}</small></div></a></li>`;
+    }).join('')}</ul>`;
+  }
   const ligneCoin = (K) => (COMPTES[K.liste] ? ligne(K.id, K.nom, COMPTES[K.liste](K.donnees), K.mention) : mene(K) ? ligne(K.id, K.nom, '', K.mention) : ligne(K.id, K.nom, T.aucuneCoupure, K.mention, 'absent'));
   /** Une salle d'un seul lieu : ce qui est relié, les piles, les numéros entiers, puis ce que la collection n'a pas. */
   function registre() {
@@ -204,7 +220,7 @@ export function creerFiches(modele, T, M, visite) {
       return `<div class="registre">${[...new Set(L.map((x) => x[1]))].map((p) => `<h3>${h(paysDe({ pays: p }))}</h3><ul>${L.filter((x) => x[1] === p).map(ligneEcran).join('')}</ul>`).join('')}</div>`;
     },
     /** Des enregistrements, chacun dans sa pochette (modele.js, « disque »). */
-    dvd: (L) => `<ol class="unes">${L.map((x) => `<li><a href="${h(notice(x))}" data-papier="${h(x.f)}"${dehors}><i class="mini disque${surPlanche(x) ? '' : ' hachuree'}" aria-hidden="true"${surPlanche(x) ? ` ${casier(x)}` : ''}></i><b lang="${h(x.l)}">${h(x.titre)}</b><span>${direDisque(x)}${SORTIR}</span></a></li>`).join('')}</ol>`,
+    dvd: (L) => `<ol class="unes">${L.map((x) => `<li><a href="${h(notice(x))}" data-papier="${h(x.f)}"${dehors}><i class="mini disque${surPlanche(x) ? '' : ' hachuree'}" aria-hidden="true"${surPlanche(x) ? ` style="${casier(x)}"` : ''}></i><b lang="${h(x.l)}">${h(x.titre)}</b><span>${direDisque(x)}${SORTIR}</span></a></li>`).join('')}</ol>`,
   };
   const COMPTES = { ecran: (L) => T.articles(L.reduce((n, x) => n + x[2], 0)), dvd: (L) => T.enregistrements(L.length) };
 
@@ -323,12 +339,14 @@ export function creerFiches(modele, T, M, visite) {
     },
 
     coin(K) {
-      return `${titreArret(h(K.nom))}${invitation(K)}${K.html || ''}
+      const expose = K.proches?.length && K.proches.every((q) => modele.cles.get(q.cle)?.type === 'numero');
+      const tete = titreArret(h(K.nom)) + invitation(K);
+      return `${expose ? `<div class="entete-unes">${tete}</div>${presentoir(K)}` : tete}${K.html || ''}
         ${LISTES[K.liste]?.(K.donnees) || ''}
         ${K.fiches ? `<h3>${h(K.titreFiches)}</h3>
         <dl class="fait fiches">${K.fiches.map(([t, a]) => `<dt>${h(t)}</dt><dd>${h(a)}</dd>`).join('')}</dl>` : ''}
         ${K.note ? `<p class="note">${h(K.note)}</p>` : ''}
-        ${K.proches ? `<h3>${h(K.titreProches)}</h3>${suite(ditesEn(K.proches))}` : ''}${K.salles ? autresSalles(K) : ''}`;
+        ${K.proches && !expose ? `<h3>${h(K.titreProches)}</h3>${suite(ditesEn(K.proches))}` : ''}${K.salles ? autresSalles(K) : ''}`;
     },
 
     periodique(P) {
@@ -344,10 +362,10 @@ export function creerFiches(modele, T, M, visite) {
     numero(x) {
       const P = x.titre, f = face(x), jour = T.jourSemaine(x.date), date = T.dateLongue(x.date);
       const voisin = (v, sens) => v && (v.une ? { cle: v.f, quand: T.numeroVoisin(sens, v.n, T.dateLongue(v.date)), titre: v.une, l: 'Français' } : { cle: v.f, quand: T.numeroVoisin(sens, '', v.n && T.dateLongue(v.date)), titre: maj(T.numeroDit(v)) });
-      const vignette = surPlanche(x) ? ` class="mini" style="--c:${x.u % LIEU.planche.colonnes};--r:${Math.floor(x.u / LIEU.planche.colonnes)}"` : '';
+      const apercu = surPlanche(x) ? ` ${vignette(x)}` : '';
       return `${situer(P)}${titreArret(`<span class="entier">${h(P.nom)},</span> <span class="entier">${h(T.numeroDit(x))}</span>`)}
         <p>${x.n || jour ? `${maj(jour ? `${jour} ${date}` : date)}. ` : ''}${T.pages(x.p)}.${x.l === 'Arabe' ? ` ${T.enArabe}` : ''}</p>
-        ${sansImage(x) ? '' : `<figure class="une">${image(uneDe(x), P.l, x.h, T.altUne(f, duTitre(P), T.numeroDit(x), x.n ? date : '', x.une), vignette)}</figure>`}
+        ${sansImage(x) ? '' : `<figure class="une">${image(uneDe(x), P.l, x.h, T.altUne(f, duTitre(P), T.numeroDit(x), x.n ? date : '', x.une), apercu)}</figure>`}
         ${x.une ? `<p class="alaune"><span>${T.accroche(f)}</span> <b${francais}>${h(x.une)}</b></p>` : ''}
         ${x.source ? `<dl class="fait">${gardien(x)}</dl>` : ''}
         <p class="gestes">${sortir(notice(x), T.boutons.numero, 'lien')}${sansImage(x) ? '' : ` <button type="button" class="voir">${T.voirDePres(f)}</button>`} ${decoter(x.f)}</p>${imprimee(x)}
