@@ -5,13 +5,46 @@ ACIER, SOMBRE = '#5b6165', '#2c2f31'
 BOIS, NOIR, CLAIR = (1.0, .98, .95), (.50, .47, .45), (1.42, 1.36, 1.22)      # le même bois, plus ou moins foncé
 PAS_X, NIVEAUX, HT = 100., [12 + 36 * i for i in range(6)], 232.             # la travée : largeur, dessus des tablettes, hauteur
 
+def tablette(p, y, sens, r):
+    """Une seule tôle pliée : plateau, arrondi du nez et retour sous la tablette.
+    Les deux piles reposent à la même hauteur que dans ranger() ; la flèche reste faible sous le plat rigide.
+    """
+    # Profondeur, hauteur, angle de la normale depuis la verticale, teinte et frottement.
+    profil = [
+        (.8, 0, 0, .84, 0), (19, 0, 0, .92, 0), (31, 0, 0, .92, .05),
+        (33.95, 0, 0, 1, .32), (34.17, -.08, 39, 1.08, .68),
+        (34.28, -.28, 90, 1, .34), (34.28, -3.12, 90, .91, .16),
+        (34.17, -3.32, 142, .88, .53), (33.95, -3.4, 180, .78, .24),
+        (33.45, -3.4, 180, .78, 0), (33.45, -3.4, 270, .78, 0), (33.45, -.42, 270, .9, 0), (33.45, -.42, 180, 1, 0),
+        (18, -.42, 180, 1, 0), (.8, -.42, 180, 1, 0),
+    ]
+    xs = [-49.4, -47, -38, -23, -6, 0, 6, 23, 38, 47, 49.4]
+    # Les appuis se font près des quarts de portée. Les bords remontent seulement après la pile.
+    fleche = r.uniform(.25, .31)
+    couleur = p.teinte * r.uniform(.94, 1.06)
+    P, N, UV, T, U, F = [], [], [], [], [], []
+    for i, x in enumerate(xs):
+        a = min(1., (49.4 - abs(x)) / 3)
+        for j, (z, dy, angle, ton, usure) in enumerate(profil):
+            h = y - fleche * a + dy
+            P.append((x, h, sens * z))
+            N.append((0, math.cos(math.radians(angle)), sens * math.sin(math.radians(angle))))
+            UV.append((x + 50, y + z - dy))
+            T.append(couleur * ton * (.72 + .28 * a))
+            U.append(usure)
+            if i and j and profil[j - 1][:2] != (z, dy):
+                k = len(P) - 1
+                b = k - len(profil)
+                F.extend(((b - 1, b, k), (b - 1, k, k - 1)))
+    faces = np.array(F)
+    p.mettre(dict(P=np.array(P), N=np.array(N), UV=np.array(UV), T=np.array(T), U=np.array(U),
+                  F=faces if sens > 0 else faces[:, ::-1], M=np.full(len(F), NUM['metal'])))
+
 def travee(i):
     """Une travée d'acier à deux faces, six tablettes de chaque côté, 100 × 70 × 232 cm. Son montant de gauche seulement : la voisine, ou « montant », ferme à droite."""
     p = Piece('metal', lin(ACIER) / 1, 11 + i); r = np.random.default_rng(50 + i); montant(p, -PAS_X / 2)
     for y in NIVEAUX + [HT - 2]:
-        for s in (-1, 1):
-            f = r.uniform(.25, 1.3) if y < HT - 3 else .2; d = r.uniform(-.25, .25); p.boite(PAS_X - 1.2, .5, 33.6, (0, y - .25, s * 17.6), fil='x', b=.12, pas=16, f=lambda P, f=f, d=d, s=s: P - np.stack([0 * P[:, 0], f * (1 - (2 * P[:, 0] / PAS_X) ** 2) * (.6 + .4 * s * P[:, 2] / 17) + d * P[:, 0] / PAS_X, 0 * P[:, 0]], 1))
-            p.boite(PAS_X - 1.2, 3.4, .5, (0, y - 1.7, s * 34.2), fil='x', b=.14, pas=16, f=lambda P, f=f, d=d: P - np.stack([0 * P[:, 0], f * (1 - (2 * P[:, 0] / PAS_X) ** 2) + d * P[:, 0] / PAS_X, 0 * P[:, 0]], 1), use=1.)
+        for s in (-1, 1): tablette(p, y, s, r)
     p.boite(PAS_X - 1, HT - 14, .3, (0, HT / 2 + 5, 0), teinte=(.82, .82, .82), fil='y', b=0, pas=36)
     for s in (-1, 1): p.boite(PAS_X, 7.5, 1.2, (0, 4.6, s * 31), teinte=(.6, .6, .6), fil='x', b=.2, pas=25)
     p.vivre(.12); p.garder(f'travee-{i + 1}', (PAS_X, HT, 70))
@@ -22,7 +55,7 @@ def montant(p, x):
         for z in (34.3, 2.2):
             p.boite(3.6, HT, .35, (x, HT / 2, s * z), fil='y', b=.08, pas=36, use=1.)
             if z > 30:
-                for k in range(26): p.plaque([(x - .35 + a, 6 + k * 8.8 + b, s * (z + .19)) for a, b in (((0, 0), (.7, 0), (.7, 1.9), (0, 1.9)) if s > 0 else ((.7, 0), (0, 0), (0, 1.9), (.7, 1.9)))], 'metal', (.10, .10, .10))
+                for k in range(26): p.plaque([(x - .35 + a, 6 + k * 8.8 + b, s * (z + .24)) for a, b in (((0, 0), (.7, 0), (.7, 1.9), (0, 1.9)) if s > 0 else ((.7, 0), (0, 0), (0, 1.9), (.7, 1.9)))], 'metal', (.10, .10, .10))
         p.boite(.35, HT, 3.4, (x - 1.7, HT / 2, s * 32.6), fil='y', b=.08, pas=36, use=.9)
     for y in (3, HT - 1.5): p.boite(3.4, 3, 68, (x, y, 0), fil='z', b=.15, pas=24)
 

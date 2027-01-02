@@ -56,6 +56,7 @@ export SALLE=grande-salle
 python grande_salle/donnees.py          # the documents; then images.py, for where each image is and what shape it has
 python matieres.py && python grande_salle/murs.py
 python grande_salle/monter.py           # under a minute: each newspaper is laid on the one below
+python grande_salle/appuis.py           # five points under each bottom volume, within 1.5 mm of the shelf
 python grande_salle/images.py unes vrac  # the covers and loose clippings it chose to show, when they are new
 node imprime.mjs feuilles grande-salle  # the front pages whose image is not public
 python grande_salle/planches.py         # covers, disc sleeves and loose clippings, in the order monter.py gave them

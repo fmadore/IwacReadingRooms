@@ -6,6 +6,7 @@ All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning]
 
 ### Added
 
+- Grande Salle’s bound newspapers sit closer to the folded steel shelves. The cloth varies from spine to spine and the shelf edges catch the light in both modes. The drawing loads about 135 KB less.
 - Browse the four front pages on Grande Salle’s display rack in the list and the 3D panel. In list mode each public cover on the stands, rack or piles has its own small preview. Opening one no longer downloads the full sheet of covers and disc sleeves.
 - In Grande Salle, compare the four covers on the display rack. The table opens *Islam Info* beside *La Preuve* and keeps *ASSALAM* and *Al Maoulid Magazine* within reach.
 - Follow the trolley from the entrance of Grande Salle to compare six newspapers on Tabaski in March 1999. Both the list and the drawing open *Notre Voie* alongside *Sidwaya*. The selection leaves the reader’s own table intact.

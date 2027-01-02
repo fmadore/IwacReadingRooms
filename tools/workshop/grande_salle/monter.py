@@ -151,7 +151,22 @@ def sans_gouttiere(m):
     m = m.copie(); g = ~((m.P[m.F][..., 2].max(1) < -13) & (m.N[m.F].mean(1)[:, 2] < -.7)); m.F, m.M = m.F[g], m.M[g]; return m
 def volume_(S, r, t, an, trim, docs, i, T, teinte, main, encre, sorti=False):
     """Un volume couché, son titre au marqueur, ses signets. sorti : hors de son rayonnage, on en fait le tour. → (maille, dans son repère ; ce que la page doit en savoir)"""
-    nom = f'volume-couche-{i}'; m0 = poser(nom, k=(1, T / 3.8, 1), teinte={'toile': teinte}); m0.U = m0.U * r.uniform(.35, 1.0); q = [m0 if sorti else sans_gouttiere(m0)]; dx, h0, pe = float(np.clip(r.normal(0, .3), -.6, .6)), r.uniform(.10, .17), r.normal(0, .003)
+    nom = f'volume-couche-{i}'
+    m0 = poser(nom, k=(1, T / 3.8, 1), teinte={'toile': teinte})
+    m0.U = m0.U * r.uniform(.35, 1.0)
+    dx, h0, pe = float(np.clip(r.normal(0, .3), -.6, .6)), r.uniform(.10, .17), r.normal(0, .003)
+    if not sorti:
+        # Deux dos façonnés sur la même forme ne sont pas découpés au même endroit du rouleau.
+        # Réutiliser les écarts du lettrage pour ne déplacer ni les volumes suivants, ni les signets.
+        m0.UV += (dx * 12, pe * 1200)
+        # Au bord du dos la toile se replie sous les plats. Le creux reste sombre, les épaules
+        # frottées par le volume voisin s'éclaircissent. Le texte a sa propre surface.
+        _, y, z = m0.P.T
+        pli = np.minimum(y, T - y) / T
+        dos = (z > 13) & (np.abs(m0.N[:, 0]) < .65)
+        ton = np.interp(pli[dos], [0, .045, .095, .18, .5], [.55, .66, .88, 1.12, 1])
+        m0.T[dos] *= ton[:, None]
+    q = [m0 if sorti else sans_gouttiere(m0)]
     def ecrire(l, x0, x1, *, a=0): m = ecrit(sur_dos(nom, x0 + dx, x1 + dx, h0 + a, 1 - h0 + a, penche=pe), l); m.P[:, 1] *= T / 3.8; return m.teinter(encre)
     if UNITE[t] == 'A': q += [ecrire(mot(S, NOM[t].upper(), 25, 2.5, main), -19.2, 5.8), ecrire(mot(S, str(an), 7, 2.5, main), 11.5, 18.5)]
     else: q += [ecrire(mot(S, NOM[t].upper(), 23, 2.5, main), -19.2, 3.4), ecrire(mot(S, TRIM[trim], 8.4, 2.5, main), 4.2, 12.4), ecrire(mot(S, str(an), 5.6, 2.5, main % 2), 13.0, 18.6)]

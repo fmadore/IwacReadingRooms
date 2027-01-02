@@ -15,7 +15,7 @@ The [Togo room](../asset/rooms/togo/) remains a separate, photograph-informed st
 | Grande Salle | 6,686 clippings, 1,417 issues, an index of 8,416 online articles and 45 recordings. Details load by title. | The entrance leads to a six-newspaper comparison. A lower camera target clears the captions. Four new previews and corrected evening exposures cover the trolley and three periodical stands. |
 | Togo | 329 clippings and 21 issues. A missing image or summary index can be retried from the record. | Separate folded edges, a curved page block, offset sections and labels that follow the raised bands. Both lights have been recomputed. |
 
-The large room’s drawing assets total **12,966,755 bytes by day** and **12,804,093 bytes in the evening**.
+The large room’s drawing assets total **12,828,132 bytes by day** and **12,669,759 bytes in the evening**.
 The public estimate of **16 MB** allows for the catalogue, engine and fonts. These are file sizes.
 Network compression, scans fetched on demand and texture memory need separate measurements.
 
@@ -28,8 +28,21 @@ The four-cover comparison opens *Islam Info* and *La Preuve* first. Both publica
 events in everyday life. *ASSALAM* and *Al Maoulid Magazine* complete the selection.
 
 A browser check found selectable volumes for all 16 titles at 1280 × 800, 800 × 600 and 390 × 844.
-The changes add about 1.5 KB of camera positions. Geometry, textures and light maps are unchanged.
+The camera positions add about 1.5 KB.
 A physical phone and a first-time reader session are still needed.
+
+### Steel shelves and bindings
+
+The shelves now have a continuous folded edge. The steel bows slightly under the two stacks
+and rises near the uprights. The cloth weave starts at a different point on each binding and
+the folds shade into the gap between volumes. The lettering and blue slips stay in place.
+
+The [workshop check](../tools/workshop/grande_salle/appuis.py) samples five points under each
+of 143 bottom volumes. The largest measured gap fell from 8.75 mm to 1.17 mm. The tightest
+fit overlaps by 0.45 mm. Matching Blender close-ups show the contact at *La Nation*.
+Day and evening light were recalculated at 70,277 points on and near the shelves, retaining
+the previous lighting elsewhere. The room went from 901,097 to 897,359 triangles and from
+847,171 to 835,483 vertices. It still uses 19 material groups and the same textures.
 
 ### Browsing by cover
 
@@ -51,7 +64,7 @@ figures. In 3D the sheet loads once, even with the panel open.
 |---|---|---|
 | 1 | Try the entrance, trolley and reading table with first-time readers in French and English. | In 30 seconds, can they find the trolley and distinguish the two dates? Repeat without 3D. Check Back and a previously saved table. |
 | 2 | Check whether readers can find an earlier year from the selected bay and return after opening a volume. | Match day and evening views at 1280 × 800, 800 × 600 and 390 × 844. Confirm blue slips stay visible and the lightest covers keep their detail. |
-| 3 | Study the spines at arm’s length. Check the tray lip against *La Nation* and the crease where each pile meets a divider. | Compare one workshop bay in Blender and in the browser. Preserve the location of every record, public or restricted. Evaluate triangle count and texture memory before extending the change across 1,138 volumes. |
+| 3 | Study the loose newspapers at the pigeonholes. Check the crease where each pile meets its divider. | Compare the folded edges in Blender and the browser. Keep every clipping reachable and measure the cost before extending the work to all piles. |
 | 4 | Measure a cold start on a physical phone with a slow connection. | Record first usable list and first controllable frame separately. Check that opening one title fetches only its own details. Recover from an interrupted image request in place. |
 | 5 | Test the back door and the Togo link with a class. | Follow one feast across places and languages, then return. Record which titles readers can find again, whether the fictional setting is clear and whether the two personal tables remain separate. |
 

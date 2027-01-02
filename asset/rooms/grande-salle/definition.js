@@ -188,5 +188,5 @@ export default {
     nuit: { allume: [1, 0.8, 1, 0, 0, 1, 0, 1, 0, 0.5, 1, 0, 1, 1, 0, 0, 0.42, 0, 0, 1, 1, 1], porte: [0.11, 0.075, 0.045], halo: 0.06, seuil: 1.6, oeil: { chariot: 1.39, 'titre-fraternite-matin': 1.33, 'pupitre-al-maoulid-info': 1.07, 'pupitre-al-maoulid-magazine-arabe': 1.1, 'pupitre-al-maoulid-magazine': 1.08, table: 0.32, 'titre-carrefour-africain': 1.26, 'titre-daho-express': 1.26, 'titre-ehuzu': 1.57, 'titre-ivoire-dimanche': 1.21, 'titre-l-observateur-paalga': 1.74, 'titre-l-observateur': 1.07, 'titre-la-nation': 1.91, 'titre-la-voie': 2.45, 'titre-le-patriote': 1.08, 'titre-le-pays': 2.3, 'titre-sidwaya': 2.26, vitrine: 2.15, 'vrac-carton': 1.17, 'vrac-casiers-droite': 1.33, 'vrac-casiers-gauche': 2.3, 'vrac-casiers-milieu': 2.3, 'vrac-chaise': 1.74, 'vrac-comptoir': 1.28, 'vrac-copieur': 1.18, 'vrac-liasses': 2.3, 'vrac-porte': 2.3, 'vrac-sol': 1.21 } },
   },
   /** Ce qu'il faut recevoir pour dessiner, en octets : formes, lumière, matières, images. tests/js/rooms.test.mjs le recompte. */
-  poids: { jour: 12966755, nuit: 12804093 },
+  poids: { jour: 12828132, nuit: 12669759 },
 };
