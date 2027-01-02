@@ -1,6 +1,6 @@
 {
   "name": "iwac-reading-rooms",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Walkable 3D reading rooms for the Islam West Africa Collection, an Omeka S module",
   "private": true,
   "type": "module",

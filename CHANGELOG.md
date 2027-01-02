@@ -2,7 +2,7 @@
 
 All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning](https://semver.org/); dates are ISO 8601.
 
-## Unreleased
+## 0.3.0 — 2027-01-02
 
 ### Added
 
