@@ -15,7 +15,7 @@ There are two rooms, and one folder is enough to add another.
 
 At the entrance to Grande Salle, follow the trolley to compare six newspapers on Tabaski in March 1999.
 The comparison opens *Notre Voie* and *Sidwaya* together. The same route works without 3D and leaves
-your own table untouched. A clipping without a public scan opens as a record.
+your own table untouched. A clipping without a public scan opens on a card. Where Omeka publishes the article text, readers can read it in the room or the list.
 
 ![The big room, by day: rows of cloth-bound volumes on steel shelving, a cabinet where periodicals show their covers, a trolley, a reading table under high windows, and crammed pigeonholes at the back.](asset/rooms/grande-salle/img/apercu-jour-large.webp)
 
@@ -79,7 +79,11 @@ The clippings, covers and mastheads belong to their publishers and authors. Each
 
 ## Privacy
 
-No cookie and no tracker. The browser keeps three things, on the reader's own machine: the documents opened in each room, which the room's list offers to clear; the documents set aside on its table; and whether the reader prefers the list. The only server it calls, apart from the site's own, is islam.zmo.de.
+The module sets no tracking cookies. The browser remembers which documents the reader opened, which ones they set aside and whether they prefer the list. The only server the module contacts outside the host site is islam.zmo.de.
+
+For a clipping with no scan, the room requests its public Omeka record without credentials. It checks the item number and identifier and shows only explicitly public `bibo:content` text. The opening lines appear on a card. **Read the text** opens a selectable transcription with its own scroll position. If the record has no public text, the card keeps its hatching.
+
+The browser can reuse up to 40 MiB of versioned room files and public texts in IndexedDB. This cache excludes scans. A saved text can cover a network failure for 24 hours. An explicit refusal or missing record removes that copy. Opening the page itself still requires a connection. Under **Offline data** at the bottom of the list, **Clear cache** removes these files without clearing the table or the reading history. Browsers that block storage can still load the room online.
 
 ## Development
 

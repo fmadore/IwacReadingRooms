@@ -99,6 +99,17 @@ def papier(r, age, jeu=.10):
     """La couleur du papier. age : 0, il vient de paraître ; .5, dix ou quinze ans ; 1, les années soixante. L'air le brunit, chaque titre à sa vitesse."""
     q = np.clip(age + r.normal(0, jeu), 0, 1); c = BLANC + (CREME - BLANC) * min(1, q * 2) + (BRUN - CREME) * max(0, q * 2 - 1); return c * r.uniform(.94, 1.04)
 
+def ombre_du_pli(bord, teintes):
+    """Sur la tranche, le papier serré reçoit moins de lumière au creux du pli.
+    Le bord court de la feuille du haut à celle du bas en passant par le dos.
+    Deux points en vis-à-vis délimitent la fente, plus ouverte du côté du dos.
+    """
+    ouverture = np.abs(bord[:, 1] - bord[::-1, 1])
+    # Trois ouvertures suffisent. Les sommets voisins gardent ainsi la même teinte compressée.
+    jour = np.select([ouverture < .18, ouverture < .45], [.30, .48], default=.70)
+    dessous = bord[:, 1] < bord[::-1, 1]
+    teintes[:, -2] *= (jour * np.where(dessous, .76, 1))[:, None]
+
 FINESSE = {1: (4, 3, 2), 2: (6, 5, 3), 3: (9, 7, 5)}   # points le long du pli, points en travers, points de l'arrondi : de loin, à portée de regard, dans la main
 class Pose:
     """Un journal, ou une poignée de journaux, là où il s'est arrêté. genre : « plie » (en deux, un dos rond devant), « plat » (ouvert à sa taille, ses feuilles tout autour)."""
@@ -195,7 +206,11 @@ class Pose:
             zb = np.concatenate([q.b, q.b[-1] + v * q.nez * np.cos(w), q.b[::-1]]); yb = np.concatenate([mil[i] + jour, mil[i, -1] + v * np.sin(w), mil[i, ::-1] - jour[::-1]]); B = np.stack([np.full(k, q.a[i] + sens * q.creux[j]), yb, zb], -1); fond = B - np.array([sens * 3.0, 0, 0])
             rangs, tons = ([A, A * .5 + B * .5 + [sens * q.creux[2 + j] * .7, 0, 0], B], [1, .93, noir]) if q.fin == 3 else ([A, B], [1, .88]); rangs, tons = (rangs + [fond], tons[:-1] + [.78, noir * .35]) if q.trou > .2 else (rangs, tons)
             # de près, le bord de chaque feuille, à sa taille ; de loin, celles que l'on compte encore : la bande va de la première page au creux du pli
-            y_ = BORDS + 4 * BANDE - BANDE * q.bande; G = np.stack(rangs, 1); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))])[:, None]; V = (q.uf[1] + np.linspace(0, 1, len(rangs)) * max(.3, q.e * .5) if q.fin == 3 else np.r_[y_ - .01, np.full(len(rangs) - 1, y_ - BANDE + .015)])[None]; T = np.stack([TB * f for f in tons])[None]; NN = unit(np.array([sens, .22 * q.creux[0], .3 * q.creux[1]])); o.append(q.bord(G, NN, L + q.uf[0] + 13 * j, V, T, usure=np.array([[jaune] + [jaune * .3] * (len(rangs) - 1)])))
+            y_ = BORDS + 4 * BANDE - BANDE * q.bande; G = np.stack(rangs, 1); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))])[:, None]; V = (q.uf[1] + np.linspace(0, 1, len(rangs)) * max(.3, q.e * .5) if q.fin == 3 else np.r_[y_ - .01, np.full(len(rangs) - 1, y_ - BANDE + .015)])[None]; T = np.stack([TB * f for f in tons])[None]
+            if q.trou > .2:
+                T = np.repeat(T, k, axis=0)
+                ombre_du_pli(B, T)
+            NN = unit(np.array([sens, .22 * q.creux[0], .3 * q.creux[1]])); o.append(q.bord(G, NN, L + q.uf[0] + 13 * j, V, T, usure=np.array([[jaune] + [jaune * .3] * (len(rangs) - 1)])))
         # l'arrière, où s'arrêtent les feuilles : deux moitiés, et entre elles le creux où l'on glisse le doigt
         y0, y1, b0 = q.Y[:, 0], q.Y[:, 0] + q.E[:, 0], q.b[0]; rang = lambda y, dz: np.stack([q.a, y, np.full(n, b0 + dz)], -1); ym = mil[:, 0]
         R_ = [rang(y1, 0), rang(ym * .5 + y1 * .5, -.10 - q.creux[1]), rang(ym, .42), rang(ym * .5 + y0 * .5, -.10 - q.creux[2]), rang(y0, 0)] if q.fin == 3 else [rang(y1, 0), rang(ym, .34), rang(y0, 0)]
@@ -271,7 +286,17 @@ def boucles(r, larg, haut, prof=20.5, age=.35, l=14.0, finesse=2, sort=.16, vide
             o.append(q)
         tous.append(o)
     if rendre: return tous
-    return fusion([fusion([q.maille(o[k + 1] if k + 1 < len(o) else None, o[k - 1] if k else None, 1.6, (1, 0) if np.sin(q.ry) > 0 else (0, 1), not k) for k, q in enumerate(o)]) for o in tous])
+    def plier(q, o, k):
+        maille = q.maille(o[k + 1] if k + 1 < len(o) else None, o[k - 1] if k else None,
+                          1.6, (1, 0) if np.sin(q.ry) > 0 else (0, 1), not k)
+        if q.trou > .2:
+            # L'arrondi déborde parfois du rectangle posé par Tas. Comprimer le dernier
+            # centimètre de papier en gardant 3 mm pour le voile de la cloison.
+            x = maille.P[:, 0]
+            bord = np.maximum(np.abs(x) - (larg / 2 - 1), 0)
+            x -= np.sign(x) * (bord - .70 * np.tanh(bord / .70))
+        return maille
+    return fusion([plier(q, o, k) for o in tous for k, q in enumerate(o)])
 
 def eventail(r, tas, n, pas=1.5, x=0.0, z=0.0, ry=0.0, age=.3, finesse=3, l=29.0, p=41.0, e=(.28, .5), vers=(0, 1), genre='plat', rendre=False):
     """On les a étalés pour lire les dates : chacun laisse voir le bord du précédent. vers : le sens où ils avancent."""

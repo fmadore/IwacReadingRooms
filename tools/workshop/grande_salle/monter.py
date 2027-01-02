@@ -615,11 +615,13 @@ def cadrages(objets):
         arret('titre-' + t, *vue(volumes, False), vue(pile, True))
 
     for cle, xs in casiers.items():
-        cx = AR[cle]['oeil'][0]
-        # La case la plus fournie, au plus près du milieu du meuble. Une case fait 32,6 cm.
-        x = max(xs, key=lambda a: (sum(abs(b - a) < 16 for b in xs), -abs(a - cx)))
-        arret(cle, (cx, 142, -588), (cx, 119, Z0 + 30), 62,
-              ((x, 139, -612), (x, 106, Z0 + 30), 54))
+        # Cadrer les cases marquées, même lorsqu'elles sont toutes d'un côté du meuble.
+        # En portrait, reculer pour garder les deux piles extrêmes et dégager le cartel.
+        x = (min(xs) + max(xs)) / 2
+        # Un numéro fait 29 cm. À 76° en 320 × 740, il faut environ 1,5 fois la largeur.
+        recul = max(149, 1.5 * (np.ptp(xs) + 30))
+        arret(cle, (x, 142, -588), (x, 118, Z0 + 30), 53,
+              ((x, 139, Z0 + 36 + recul), (x, 104, Z0 + 30), 54))
 
     # Les unes du bas et le titre des deux volumes jaunes restent au-dessus du cartel.
     arret('vitrine', (MEUBLE_X + 5, 68, MEUBLE_Z + 116), (MEUBLE_X - 10, 36, MEUBLE_Z + 4), 47,

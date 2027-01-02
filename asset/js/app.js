@@ -6,7 +6,9 @@
 
 import { reglages, adresse, notice, recevoirJson } from './adresses.js';
 import { LIEU, ouvrirLieu } from './lieu.js';
-import { resumer, construire, voisine, espacer as espacerFrancais, dePres, face, ouvertures, morceau, sansImage } from './modele.js';
+import { transcription } from './transcriptions.js';
+import { viderCache } from './cache.js';
+import { LANGUES, resumer, construire, voisine, espacer as espacerFrancais, dePres, face, ouvertures, morceau, sansImage } from './modele.js';
 import { declarerSources, lireImage, aPlusFin, telleQuelle, absente } from './images.js';
 import { creerDecote, ordonner, tableVenue, adresseDe, PLACES } from './decote.js';
 import { squelette, versDehors, fleche } from './squelette.js';
@@ -177,7 +179,8 @@ function commander() {
   $('commandes').hidden = !assis(etat);
   $('reculer').textContent = etat.pres ? (table ? B.touteLaTable : T.entier(face(etat.objet))) : deux ? B.touteLaTable : table ? B.quitter : deTable ? B.versTable
     : peut && !etat.objet.volume && decote.a(cle) ? B.laisser : B.reposer; // un journal ou un numéro mis de côté reste vraiment sur la table ; un volume retourne à sa place
-  $('garder').hidden = !(table && etat.pres && etat.objet.documents.length > 1); $('garder').textContent = B.garder;
+  $('garder').hidden = !(table && etat.pres && etat.objet.documents.length > 1);
+  $('garder').textContent = table && etat.objet.documents.length === 2 ? T.lecture.comparer : B.garder;
   if (deux && etat.pres) for (const [id, [long, court]] of [['reculer', B.voirAutres(autres().length)], ['garder', B.garderCelui]]) $(id).innerHTML = `<span class="long">${h(long)}</span><span class="court">${h(court)}</span>`; // deux longueurs : la moitié d'une image est parfois étroite
   const vise = table && etat.pres && !deux ? modele.cles.get(cle)?.objet : null; // à côté d'un document que l'on garde, on ne fait que lire
   $('ouvrir').hidden = !vise; if (vise) $('ouvrir').textContent = vise.volume ? B.dansVolume : B.prendre;
@@ -226,8 +229,83 @@ function presenter() {
   lien.hidden = !numero && etat.type !== 'coupure'; if (!lien.hidden) { lien.href = notice(etat.objet); lien.innerHTML = versDehors(T, numero ? T.boutons.numero : T.boutons.notice); }
   const langue = c?.[3] ?? reglages.lang;
   if (langue === reglages.lang) titre.removeAttribute('lang'); else titre.lang = langue;
+  proposerLecture();
   espacer($('cartel'));
 }
+
+// Le texte public se lit sans ouvrir une autre page. Fermer rend le document,
+// sa position sur la table et le partage tels qu'on les avait laissés.
+const article = $('article'), feuille = article.querySelector('article'), lignes = new WeakMap();
+let courant = null, texte = '';
+function proposerLecture() {
+  const table = aTable(etat), o = table ? etat.pres && modele.cles.get(etat.vise)?.objet : etat.objet;
+  const c = o?.m && sansImage(o) ? o : null;
+  if (c !== courant) {
+    if (article.open) article.close();
+    courant = c;
+    texte = '';
+    if (c) chercherTexte(c);
+  }
+  const b = $('lecture'), f = $('lecture-fiche'), L = T.lecture;
+  b.hidden = table ? !etat.objet.documents.length : !dePres(etat);
+  b.textContent = table ? L.premier : texte ? L.lire : c ? L.fiche : L.agrandir;
+  $('lecture-pres').hidden = !etat.pres || !texte;
+  const reprise = texte && lignes.get(c);
+  if (reprise) b.textContent = L.retrouver;
+  $('comparer').hidden = !table || etat.objet.documents.length !== 2;
+  if (f) {
+    f.hidden = texte === '';
+    f.textContent = texte === null ? L.erreur : L.lire;
+    f.classList.toggle('lien', !!texte);
+  }
+  if (texte && !table) {
+    $('cartel-note').hidden = false;
+    $('cartel-note').textContent = L.note;
+    $('cartel-geste').textContent = '';
+  }
+}
+async function chercherTexte(c) {
+  const demande = transcription(c);
+  if (!demande) return;
+  const resultat = await demande;
+  if (courant !== c) return;
+  texte = resultat;
+  proposerLecture();
+  if (texte && scene && !listeSeule()) scene.recadrer(cadre(disposer()), pourScene());
+}
+function lireArticle() {
+  if (!texte || !courant) return;
+  const c = courant;
+  feuille.lang = LANGUES[c.l] || '';
+  $('source-article').textContent = `${c.titre.nom} · ${T.dateLongue(c.date)}`;
+  $('titre-article').textContent = c.t;
+  espacer($('titre-article'));
+  $('signature-article').textContent = c.a.join(', ');
+  $('texte-article').textContent = texte;
+  article.showModal();
+  feuille.scrollTop = lignes.get(c) || 0;
+  feuille.focus({ preventScroll: true });
+}
+feuille.addEventListener('scroll', () => { if (courant && article.open) lignes.set(courant, feuille.scrollTop); });
+$('retour-article').addEventListener('click', () => article.close());
+article.addEventListener('click', (e) => { if (e.target === article) article.close(); });
+$('lecture-pres').addEventListener('click', lireArticle);
+$('lecture').addEventListener('click', () => { if (texte) lireArticle(); else regarder(true); });
+$('comparer').addEventListener('click', () => {
+  const [a, b] = etat.objet.documents;
+  temoin = a.cle;
+  montrerDeux(b.cle);
+});
+contenu.addEventListener('click', (e) => {
+  if (e.target.id !== 'lecture-fiche') return;
+  if (texte) lireArticle();
+  else if (courant) { e.target.textContent = T.lecture.attente; chercherTexte(courant); }
+});
+$('stockage').hidden = !reglages.version || reglages.images !== 'omeka';
+$('vider-cache').addEventListener('click', async () => {
+  try { await viderCache(); $('cache-etat').textContent = T.lecture.vide; }
+  catch { $('cache-etat').textContent = T.lecture.refus; }
+});
 
 /** La fiche glisse par-dessus l'image ; l'image se recadre dans ce qui reste visible. */
 function disposer() {
@@ -383,7 +461,7 @@ function viserAuCentre(oui) {
   if (oui) { const [x, y] = scene.centre(), r = canevas.getBoundingClientRect(); $('mire').style.transform = `translate(${x - r.left}px, ${y - r.top}px)`; }
 }
 addEventListener('keydown', (e) => {
-  if (!modele || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (article.open || !modele || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const el = e.target, dansFiche = el.closest?.('.fiche'), actif = el.closest?.('a, button, summary'), dansSalle = el.closest?.('.salle');
   if (e.key === 'Escape') {
     if (assis(etat)) reculer(); else if (ouverte() && !listeSeule()) ouvrir(false);
@@ -394,7 +472,7 @@ addEventListener('keydown', (e) => {
     const lui = el.id === 'temoin', pas = { ArrowUp: [0, 90], ArrowDown: [0, -90], ArrowLeft: [90, 0], ArrowRight: [-90, 0] }[e.key];
     if (pas && (lui || etat.pres)) { e.preventDefault(); if (lui) scene.glisserTemoin(...pas); else scene.glisser(...pas); return; }
     if (lui) return;
-    if (dePres(etat) && e.key === 'Enter' && !actif) { e.preventDefault(); regarder(!etat.pres); return; }
+    if (dePres(etat) && e.key === 'Enter' && !actif) { e.preventDefault(); if (texte) lireArticle(); else regarder(!etat.pres); return; }
     if (e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || (dansFiche && actif)) return;
     const cle = cotes(etat)[e.key === 'ArrowLeft' ? 0 : 1].cle || (aTable(etat) && etat.vise); // au bout de la table, on montre où l'on en est
     if (cle) { e.preventDefault(); passer(cle); }
@@ -627,6 +705,7 @@ function surChoix(c) {
   else if (c.type === 'lumiere') changerHeure();
   else if (c.type === 'papier' && o.quoi === 'vide') { voulu = true; changer(`titre-${o.titre}`); }
   else if (c.type === 'papier') { const ou = o.coin?.id || LIEU.papiers[o.quoi]; passage = o.f || o.quoi; voulu = true; changer(modele.cles.has(ou) ? ou : `titre-${ou}`); }
+  else if (c.type === 'une' && texte && !aTable(etat)) lireArticle();
   else if (c.type === 'une') regarder(!etat.pres);
   else if (c.type === 'depose') regarder(!(etat.pres && etat.vise === c.document.cle), c.document.cle);
   else if (c.type === 'ouvrir') changer((o.coupures.find((x) => !vu(x.f)) || o.coupures[0]).f);
@@ -751,10 +830,8 @@ $('bascule').addEventListener('click', () => { if (!etat) return; basculer(!list
 const complements = { resumes: `data/summaries.${reglages.lang}.json`, images: 'sources.json' };
 const dictionnaire = (x) => x && typeof x === 'object' && !Array.isArray(x);
 async function complement(nom) {
-  const q = await recevoirJson(complements[nom]).catch(() => null);
-  if (!dictionnaire(q)) return null;
-  if (nom === 'images' && (!dictionnaire(q.clippings) || !dictionnaire(q.covers))) return null;
-  return q;
+  const valide = (q) => dictionnaire(q) && (nom !== 'images' || (dictionnaire(q.clippings) && dictionnaire(q.covers)));
+  return recevoirJson(complements[nom], undefined, valide).catch(() => null);
 }
 let sansResumes = false, sansSources = false;
 const enCours = new Set();

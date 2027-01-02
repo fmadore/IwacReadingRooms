@@ -43,6 +43,13 @@ export default {
   deA: (de, a) => `${de} to ${a}`, annees: (de, a) => `${de}–${a}`,
 
   nomPage: 'In the Stacks',
+  lecture: {
+    lire: 'Read the text', agrandir: 'Zoom in', premier: 'Read', comparer: 'Compare', retour: 'Back', fiche: 'Enlarge card',
+    origine: 'Public transcription', note: 'Public transcription from the collection. The scan is not public.',
+    attente: 'Looking for text…', erreur: 'Text unavailable. Retry', retrouver: 'Resume reading',
+    cache: 'Offline data', vider: 'Clear cache', vide: 'Cache cleared.', refus: 'Storage unavailable.',
+    aide: 'This browser stores up to 40 MB of room files and public texts you open. If the connection drops, a text remains available for 24 hours. Opening the page itself requires a connection. Clearing the cache preserves your table and your trail.',
+  },
   boutons: { liste: 'List', fiche: 'Details', fermer: 'Close', sans3d: 'Without 3D', avec3d: 'With 3D', jour: 'See it by day', soir: 'See it at night', son: 'Sound', reposer: 'Put back', lire: 'Read the details', notice: 'Open the record', numero: 'Read the issue', sommaire: 'Contents', effacer: 'Clear the list', agrandir: 'Enlarge',
     decote: 'Set aside', retirer: 'Take off the table', laisser: 'Leave on the table', versTable: 'Back to the table', quitter: 'Leave the table', touteLaTable: 'The whole table', garder: 'Keep in view', garderCelui: ['Keep this one', 'Keep'], finir: 'End the comparison', voirAutres: (x) => (x > 1 ? [`See the other ${x}`, `The other ${x}`] : ['See all of it', 'All of it']), prendre: 'Pick it up', dansVolume: 'See it in the volume', voirListe: 'See the list', parDate: 'Sort by date', parTrouvaille: 'In the order found', parLien: 'In the link’s order', emporter: 'Copy or share', copier: 'Copy the list', copierLien: 'Copy the link', vider: 'Put everything back', reprendre: 'Take them out again', adopter: 'Put them on my table' },
   noms: { dessin: 'The room in three dimensions.', salle: 'The room, drawn', fiche: 'The list', ou: 'Where you are', deplacer: 'Move around', tourneG: 'Turn left', tourneD: 'Turn right', avant: 'Move forward', arriere: 'Move back', fermer: 'Close', site: 'Back to the Islam West Africa Collection' },
@@ -121,7 +128,7 @@ export default {
   pourquoiEnsemble: 'Why are these clippings together?', pourquoiEnsembleTexte: (annee) => `Because they appeared in the same ${annee ? 'year' : 'quarter'}, in the same newspaper. It is the bookbinder who brings them together, not a subject or a keyword.`,
   memeMeuble: 'On the same cabinet', volumePrecedent: 'Previous volume', volumeSuivant: 'Next volume',
 
-  dejaOuverte: 'already opened', dejaOuvert: 'already opened', noticeSeule: 'record only',
+  dejaOuverte: 'already opened', dejaOuvert: 'already opened', noticeSeule: 'no scan',
   journal: 'Newspaper', pays: 'Country', gardien: 'Held by', signature: 'Byline', langueTitre: 'Language', pageTitre: (k) => (k > 1 ? 'Pages' : 'Page'), rangement: 'Kept',
   signetSur: (i, k) => `slip ${i} of ${k}`,
   tableVrac: 'On the table, everything that can be read is real: if printed, it is the digitised clipping; if handwritten, it is what the record says. The hatching stands for the rest of the newspaper.',

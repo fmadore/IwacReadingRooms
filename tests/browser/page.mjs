@@ -19,6 +19,7 @@ export const test = base.extend({
   images: [async ({ page }, use) => {
     const asked = [];
     await page.route('https://islam.zmo.de/**', (route) => { asked.push(route.request().url()); return route.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: picture }); });
+    await page.route('https://islam.zmo.de/api/items/*', (route) => route.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } }));
     await use(asked);
   }, { auto: true }],
 });

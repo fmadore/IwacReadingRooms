@@ -15,9 +15,22 @@ The [Togo room](../asset/rooms/togo/) remains a separate, photograph-informed st
 | Grande Salle | 6,686 clippings, 1,417 issues, an index of 8,416 online articles and 45 recordings. Details load by title. | The entrance leads to a six-newspaper comparison. A lower camera target clears the captions. Four new previews and corrected evening exposures cover the trolley and three periodical stands. |
 | Togo | 329 clippings and 21 issues. A missing image or summary index can be retried from the record. | Separate folded edges, a curved page block, offset sections and labels that follow the raised bands. Both lights have been recomputed. |
 
-The large room’s drawing assets total **12,828,132 bytes by day** and **12,669,759 bytes in the evening**.
+The large room’s drawing assets total **12,848,767 bytes by day** and **12,690,394 bytes in the evening**.
 The public estimate of **16 MB** allows for the catalogue, engine and fonts. These are file sizes.
 Network compression, scans fetched on demand and texture memory need separate measurements.
+
+## Reading at the table
+
+Of the 6,686 press clippings, 3,210 have no scan in the drawing. Public text availability is
+checked when a reader opens one. The room asks for the anonymous Omeka record, separately
+from summaries. The full transcription opens over the drawing or the list. Closing it returns
+to the same view. Two documents on the table can be compared in one step.
+
+A local Chromium check opened [the Sidwaya clipping](https://islam.zmo.de/westafrica/item/iwac-article-0000762)
+twice with the built engine and cacheable room assets. Under the room’s `data/`, `img/` and
+`logos/` paths, responses fell from 65 files (14,958,011 bytes) to one (73,496 bytes).
+These are summed response lengths. The page, JavaScript, fonts, public record and remote
+scans are outside this count. Opening the page from scratch still requires a connection.
 
 ## Shelves and display rack
 
@@ -44,6 +57,14 @@ Day and evening light were recalculated at 70,277 points on and near the shelves
 the previous lighting elsewhere. The room went from 901,097 to 897,359 triangles and from
 847,171 to 835,483 vertices. It still uses 19 material groups and the same textures.
 
+### Pigeonholes
+
+The three cabinet views now include all 12 marked compartments holding 68 issues. The camera
+uses the span of the marked stacks in each cabinet. The paper bends away from the dividers
+and the shadow on the inner edge varies with the width of the fold. The packed file grew by
+20,635 bytes with the same triangle count, textures and lighting maps. The view and the card
+remain separate from the item's public scan or transcription.
+
 ### Browsing by cover
 
 The display rack now leads with the four public covers in both the list and the 3D panel.
@@ -64,7 +85,7 @@ figures. In 3D the sheet loads once, even with the panel open.
 |---|---|---|
 | 1 | Try the entrance, trolley and reading table with first-time readers in French and English. | In 30 seconds, can they find the trolley and distinguish the two dates? Repeat without 3D. Check Back and a previously saved table. |
 | 2 | Check whether readers can find an earlier year from the selected bay and return after opening a volume. | Match day and evening views at 1280 × 800, 800 × 600 and 390 × 844. Confirm blue slips stay visible and the lightest covers keep their detail. |
-| 3 | Study the loose newspapers at the pigeonholes. Check the crease where each pile meets its divider. | Compare the folded edges in Blender and the browser. Keep every clipping reachable and measure the cost before extending the work to all piles. |
+| 3 | Observe readers opening a scan, a public transcription and a record with neither. | Check whether they can identify each source and return to the same point on the table. |
 | 4 | Measure a cold start on a physical phone with a slow connection. | Record first usable list and first controllable frame separately. Check that opening one title fetches only its own details. Recover from an interrupted image request in place. |
 | 5 | Test the back door and the Togo link with a class. | Follow one feast across places and languages, then return. Record which titles readers can find again, whether the fictional setting is clear and whether the two personal tables remain separate. |
 

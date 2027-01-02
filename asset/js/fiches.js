@@ -326,7 +326,7 @@ export function creerFiches(modele, T, M, visite) {
         ${titreArret(h(c.t), ` class="manchette"${lang(c.l)}`)}
         <dl class="fait"><dt>${T.journal}</dt><dd>${h(c.titre.nom)}</dd>${pays ? `<dt>${T.pays}</dt><dd>${h(pays)}</dd>` : ''}${c.a.length ? `<dt>${T.signature}</dt><dd>${h(c.a.join(', '))}</dd>` : ''}<dt>${T.langueTitre}</dt><dd>${h(T.langue(c.l))}</dd>${c.p ? `<dt>${T.pageTitre(c.p.length)}</dt><dd>${T.liste(c.p.map(String))}</dd>` : ''}<dt>${T.rangement}</dt><dd>${e ? `<a href="#${e.tas.id}">${h(maj(e.tas.ou))}</a>` : `<a href="#${v.id}">${h(maj(T.periode(v)))}</a>, ${T.signetSur(c.rang + 1, v.coupures.length)}`}</dd>${gardien(c)}</dl>
         <p class="gestes">${sortir(notice(c), T.boutons.notice, 'lien')} <button type="button" class="voir">${T.voirDePres(f)}</button>${ouvertures(c).length > 1 ? ` <button type="button" class="voir" data-suite>${motSuite(c)}</button>` : ''} ${decoter(c.f)}</p>${imprimee(c)}
-        ${sansImage(c) ? `<p class="absente">${T.pasPublique}</p>` : ''}
+        ${sansImage(c) ? `<p class="gestes"><button type="button" id="lecture-fiche" hidden></button></p><p class="absente">${T.pasPublique}</p>` : ''}
         <p class="note dessin">${sansImage(c) ? T.tableFiche(Boolean(v)) : e ? T.tableVrac : T.tableVolume(Boolean(logoDe(c.titre.journal, c.date.a)) && c.p?.[0] === 1, Boolean(c.p), Boolean(c.supposee))}</p>
         ${c.m.map(([k, l, ht], i) => `<figure class="une">${image(morceau(c, k), l, ht, T.altCoupure(c.t))}<figcaption>${T.legende(c.p ? pageDe(c, k) : 0, i === c.m.length - 1)}</figcaption></figure>`).join('')}
         ${partie('resume', c)}

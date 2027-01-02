@@ -3,6 +3,7 @@
 
 import * as T from '../lib/three-0.187.0.min.js';
 import { LIEU } from './lieu.js';
+import { transcription } from './transcriptions.js';
 import { periode, logoDe, emblemeDe, morceau, uneDe, ouvertures, pageDe, sansImage, memeForme, mesurer } from './modele.js';
 import { Forme, teindre, extraire, alea } from './formes.js';
 import { creerSignets, PRIS } from './signets.js';
@@ -163,6 +164,12 @@ export function creerTable(commun, salle, { finesse = 1, demander = () => {}, de
     ficheCarton(x, t.width, t.height, c);
     let y = 0; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) { const a = (i / 8 - 0.5) * P.l, b = (j / 6 - 0.5) * P.h; y = Math.max(y, sommet(X + a * C + b * S_, Z + b * C - a * S_)); }
     const f = fascicule({ id: c.id, titre: P, toile: [t, x], feuille: true, raide: true });
+    transcription(c)?.then((texte) => {
+      if (!texte || !f.g.parent) return;
+      ficheCarton(x, t.width, t.height, c, texte);
+      f.dessus.material.uniforms.uCarte.value.needsUpdate = true;
+      demander();
+    });
     const arriver = (u) => { f.g.visible = u > 0; f.placer(X, y, Z, P.biais, u, 0, 7 * (1 - u) ** 2); };
     arriver(1);
     return { arriver, morceau: { c, k: 1, cote, x: P.x, y: P.y, l: P.l, h: P.h, centre: [X, y + 0.15, Z], demi: [P.l / 2 + 0.2, 0.6, P.h / 2 + 0.3] } };

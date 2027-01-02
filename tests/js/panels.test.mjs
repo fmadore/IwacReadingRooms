@@ -76,8 +76,8 @@ test('a clipping without a public image: its record, and why there is nothing to
   assert.ok(!text(v.html(article(103))).includes('Conservé par'));
   assert.deepEqual(v.panels.cartel(v.place(article(101))).slice(0, 3), ['Le dernier jour de l’année', 'La Gazette (Côte d\'Ivoire), 31 décembre 1971.', 'Cliquez sur la fiche pour la voir de près.']);
   assert.match(v.panels.dessin(v.place(article(401))), /La Feuille.*fiche de carton/);
-  assert.match(text(v.html('volume-courrier-1973-t2')), /Début avril.*Une semaine après notice seule/, 'where some images are public, each link says when there is only a record');
-  assert.ok(!text(v.html('titre-feuille')).includes('notice seule'), 'where none is, the title says it once');
+  assert.match(text(v.html('volume-courrier-1973-t2')), /Début avril.*Une semaine après sans scan/, 'where some images are public, each link indicates a missing scan');
+  assert.ok(!text(v.html('titre-feuille')).includes('sans scan'), 'where none is, the title says it once');
   assert.match(text(v.html('titre-feuille')), /Ses images ne sont pas publiques/);
 });
 

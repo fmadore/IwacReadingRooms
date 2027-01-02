@@ -39,6 +39,13 @@ export default {
 
   // la page et ses commandes
   nomPage: 'Dans les rayonnages',
+  lecture: {
+    lire: 'Lire le texte', agrandir: 'Agrandir', premier: 'Lire', comparer: 'Comparer', retour: 'Retour', fiche: 'Agrandir la fiche',
+    origine: 'Transcription publique', note: 'Transcription publique de la collection. Le scan n’est pas public.',
+    attente: 'Recherche du texte…', erreur: 'Texte inaccessible. Réessayer', retrouver: 'Reprendre la lecture',
+    cache: 'Données hors ligne', vider: 'Vider le cache', vide: 'Cache vidé.', refus: 'Stockage indisponible.',
+    aide: 'Ce navigateur conserve jusqu’à 40 Mo pour les salles et les textes publics consultés. En cas de coupure, un texte reste disponible pendant 24 h. Le chargement initial de la page nécessite une connexion. Vider le cache préserve votre table et votre parcours.',
+  },
   boutons: { liste: 'Liste', fiche: 'Fiche', fermer: 'Fermer', sans3d: 'Sans la 3D', avec3d: 'Avec la 3D', jour: 'Voir de jour', soir: 'Voir le soir', son: 'Son', reposer: 'Reposer', lire: 'Lire la fiche', notice: 'Ouvrir la notice', numero: 'Lire le numéro', sommaire: 'Sommaire', effacer: 'Effacer le parcours', agrandir: 'Agrandir',
     decote: 'Mettre de côté', retirer: 'Retirer de la table', laisser: 'Laisser sur la table', versTable: 'Retour à la table', quitter: 'Quitter la table', touteLaTable: 'Toute la table', garder: 'Garder sous les yeux', garderCelui: ['Garder celui-ci', 'Garder'], finir: 'Finir la comparaison', voirAutres: (x) => (x > 1 ? [`Voir les ${x} autres`, `Les ${x} autres`] : ['Voir en entier', 'En entier']), prendre: 'Prendre en main', dansVolume: 'Voir dans le volume', voirListe: 'Voir la liste', parDate: 'Ranger par date', parTrouvaille: 'Ordre des trouvailles', parLien: 'Ordre du lien', emporter: 'Copier ou partager', copier: 'Copier la liste', copierLien: 'Copier le lien', vider: 'Tout remettre en place', reprendre: 'Les reprendre', adopter: 'Les mettre sur ma table' },
   noms: { dessin: 'La salle en trois dimensions.', salle: 'La salle, dessinée', fiche: 'La liste', ou: 'Où vous êtes', deplacer: 'Se déplacer', tourneG: 'Tourner à gauche', tourneD: 'Tourner à droite', avant: 'Avancer', arriere: 'Reculer', fermer: 'Fermer', site: 'Retour à la Collection Islam Afrique de l’Ouest' },
@@ -126,7 +133,7 @@ export default {
   memeMeuble: 'Sur le même meuble', volumePrecedent: 'Volume précédent', volumeSuivant: 'Volume suivant',
 
   // une coupure
-  dejaOuverte: 'déjà ouverte', dejaOuvert: 'déjà ouvert', noticeSeule: 'notice seule',
+  dejaOuverte: 'déjà ouverte', dejaOuvert: 'déjà ouvert', noticeSeule: 'sans scan',
   journal: 'Journal', pays: 'Pays', gardien: 'Conservé par', signature: 'Signature', langueTitre: 'Langue', pageTitre: (k) => (k > 1 ? 'Pages' : 'Page'), rangement: 'Rangement',
   signetSur: (i, k) => `signet ${i} sur ${k}`,
   tableVrac: 'Sur la table, tout ce qui se lit est vrai : imprimé, c’est la coupure, numérisée ; écrit à la main, c’est ce que dit la notice. Les hachures tiennent la place du reste du journal.',

@@ -587,11 +587,13 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     const a = [de.pos.x, de.pos.z], b = [w.pos.x, w.pos.z], route = bouge && !fige ? parcours(marche.chemin(a, b, marche.haut, 14) || [a, b]) : null, dir = V(0, 0, 0), sens = V(0, 0, 0);
     // sur un long trajet, on regarde où l'on va, sauf si cela obligeait à faire deux fois demi-tour
     const devant = (t) => { const [x0, z0] = route.en(t - 0.02), [x1, z1] = route.en(t + 0.02); return sens.set(x1 - x0, 0, z1 - z0).normalize(); };
-    const tourne = route && route.total > 190 && [0.15, 0.5, 0.85].every((t) => devant(t).dot(de.dir) > -0.25 && sens.dot(vers) > -0.25);
+    const tourne = !surTable(etat) && route && route.total > 190 && [0.15, 0.5, 0.85].every((t) => devant(t).dot(de.dir) > -0.25 && sens.dot(vers) > -0.25);
     oeil.pos.copy(de.pos); oeil.cible.copy(de.pos).addScaledVector(de.dir, de.r); regard.lacet = regard.tangage = 0;
     tour = surTable(etat) ? 'orbite' : 'tete';
     const saut = V(0, 0, 0);
-    mouvoir('camera', bouge ? ms || Math.min(1750, 440 + (route?.total || 0) * 1.5 + de.dir.angleTo(vers) * 160) : 0, (t) => {
+    // Pour lire, garder les yeux sur le document et éviter un deuxième tour de salle.
+    const duree = surTable(etat) ? Math.min(850, 280 + (route?.total || 0)) : Math.min(1750, 440 + (route?.total || 0) * 1.5 + de.dir.angleTo(vers) * 160);
+    mouvoir('camera', bouge ? ms || duree : 0, (t) => {
       if (t === 1 || !route) { oeil.pos.copy(w.pos); oeil.cible.copy(w.cible); } else {
         const [x, z] = route.en(t), k = tourne ? Math.max(0, 1 - Math.abs(t - 0.45) / 0.45) : 0;
         saut.set(x, de.pos.y + (w.pos.y - de.pos.y) * t, z);
@@ -642,7 +644,7 @@ export async function creerScene(canevas, modele, { ambiance = 'jour', reduit = 
     // sur la table : ce que l'on prend en main passe devant, le reste se range à côté ; en s'en allant, on ne touche à rien avant d'être loin
     const la = enMain(e) && enTable(e), deLa = la ? deposes.place(la.cle) : null, tenu = surTable(avant) && enMain(avant) ? avant : null;
     if (surTable(e) || !surTable(avant)) installer(e, { avant: tenu, direct: fige });
-    if (surTable(e)) { const q = poser(e, deLa); if (q) { const attend = surTable(avant) ? 0 : 420; mouvoir('pose', q.ms, q.pas, q.fin, q.courbe, attend); if (q.son) setTimeout(surSon, q.son === 'poser' || (q.son === 'revue' && !surTable(avant)) ? attend + 260 : attend, q.son, 1); } }
+    if (surTable(e)) { const q = poser(e, deLa); if (q) { const attend = surTable(avant) ? 0 : 160; mouvoir('pose', q.ms, q.pas, q.fin, q.courbe, attend); if (q.son) setTimeout(surSon, q.son === 'poser' || (q.son === 'revue' && !surTable(avant)) ? attend + 260 : attend, q.son, 1); } }
     const ici = !surTable(e) && surTable(avant) && retour?.lieu === arretDe(e) ? retour : null;
     if (!surTable(e)) retour = null;
     va(ici ? { pos: ici.pos, cible: ici.pos.clone().addScaledVector(ici.dir, ici.r), fov: ici.fov, expo: ici.expo, lit: 0 } : vueDe(e), () => { if (!surTable(etat)) { liberer(tenu); demander(); } if (ici && !surTable(etat)) partir(); detailler(); }); // une fois loin de la table, on la débarrasse

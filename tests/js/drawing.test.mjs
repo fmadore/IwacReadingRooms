@@ -115,3 +115,25 @@ test('grande-salle: catalogue views face the bay with the most marked volumes of
     }
   }
 });
+
+test('grande-salle: both ends of each cabinet of loose issues fit in the frame', async () => {
+  const { json } = await openRoom('grande-salle');
+  const stops = json('data/stops.json'), { objets } = json('data/salle.json');
+  const cabinets = Object.keys(stops).filter((key) => key.startsWith('vrac-casiers-'));
+  assert.equal(cabinets.length, 3);
+  for (const key of cabinets) {
+    const issues = objets.filter((o) => o.tas === key);
+    assert.ok(issues.length);
+    for (const [width, height] of [[800, 600], [390, 844], [320, 740]]) {
+      const { oeil, vise, champ } = width < height ? stops[key].debout : stops[key];
+      assert.equal(oeil[0], vise[0], 'the camera faces the cabinet squarely');
+      // Use the narrowest horizontal field at eye level, allowing for the 76° cap in scene.js.
+      const aspect = width / height;
+      const slope = Math.min(Math.tan(38 * Math.PI / 180), Math.tan(champ * Math.PI / 360) * Math.max(1, 4 / 3 / aspect));
+      for (const { k, pose: [x, z] } of issues) {
+        const halfWidth = (oeil[2] - z - 11) * slope * aspect;
+        assert.ok(Math.abs(x - oeil[0]) + 14.5 < halfWidth, `${key} at ${width} px cuts off ${k}`);
+      }
+    }
+  }
+});

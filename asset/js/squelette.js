@@ -38,11 +38,11 @@ export const squelette = (T, M) => `
       <p id="cartel-texte"></p>
       <p id="cartel-note" hidden></p>
       <p id="cartel-geste"></p>
-      <p class="actes"><a class="lien" id="piste" hidden></a> <button type="button" id="lire"></button> <button type="button" id="decote-cartel" data-decote hidden></button> <button type="button" id="ordre" data-table="ordre" hidden></button> <button type="button" id="suite" data-suite hidden></button> <a class="lien" id="cartel-lien"${reglages.embedded ? ' target="_blank" rel="noopener"' : ''} hidden></a></p>
+      <p class="actes"><button type="button" class="lien" id="lecture" hidden></button> <button type="button" id="comparer" hidden>${T.lecture.comparer}</button> <a class="lien" id="piste" hidden></a> <button type="button" id="lire"></button> <button type="button" id="decote-cartel" data-decote hidden></button> <button type="button" id="ordre" data-table="ordre" hidden></button> <button type="button" id="suite" data-suite hidden></button> <a class="lien" id="cartel-lien"${reglages.embedded ? ' target="_blank" rel="noopener"' : ''} hidden></a></p>
     </div>
     <div class="pas" id="pas" role="group" aria-label="${T.noms.deplacer}">${PAS.map(([nom, d]) => `<button type="button" data-pas="${nom}" aria-label="${T.noms[nom]}">${trait(d)}</button>`).join('')}</div>
     <div class="commandes" id="commandes" hidden>
-      <span class="gauche"><button type="button" id="reculer"></button> <button type="button" id="garder" hidden></button> <button type="button" id="suite-pres" data-suite hidden></button> <button type="button" id="ouvrir" hidden></button> <button type="button" id="decote" data-decote hidden></button></span>
+      <span class="gauche"><button type="button" id="reculer"></button> <button type="button" id="lecture-pres" class="lien" hidden>${T.lecture.lire}</button> <button type="button" id="garder" hidden></button> <button type="button" id="suite-pres" data-suite hidden></button> <button type="button" id="ouvrir" hidden></button> <button type="button" id="decote" data-decote hidden></button></span>
       <span class="paire" id="paire"><button type="button" id="precedent"></button><button type="button" id="suivant"></button></span>
     </div>
   </div>
@@ -52,11 +52,21 @@ export const squelette = (T, M) => `
   <p class="avis" id="avis" role="status" hidden></p>
   <div class="contenu" id="contenu"><p id="premier-mot">${T.arriveListe}</p></div>
   <footer class="pied">
+    <details id="stockage"><summary>${T.lecture.cache}</summary><p class="note">${T.lecture.aide}</p><button type="button" id="vider-cache">${T.lecture.vider}</button> <span role="status" id="cache-etat"></span></details>
     <details class="clavier"><summary>${T.clavier}</summary><div class="note">${T.clavierTexte.map((x) => `<p>${x}</p>`).join('')}</div></details>
     <p>${T.pied(`<a href="${h(reglages.home)}"${reglages.embedded ? ' target="_blank" rel="noopener"' : ''}>${T.collection}</a>`, h(M.etat))}</p>
   </footer>
 </section>
 </div>
+<dialog id="article" aria-labelledby="titre-article">
+  <header><span>${T.lecture.origine}</span><button type="button" autofocus id="retour-article">← ${T.lecture.retour}</button></header>
+  <article tabindex="0" aria-labelledby="titre-article" dir="auto">
+    <p id="source-article"></p>
+    <h2 id="titre-article"></h2>
+    <p id="signature-article"></p>
+    <div id="texte-article"></div>
+  </article>
+</dialog>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">${MARQUE_IA}</svg>`;
 
 /** Le lien du cartel : ce qu'il ouvre, et la flèche qui dit que l'on sort. */

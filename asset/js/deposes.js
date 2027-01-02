@@ -4,6 +4,7 @@
 
 import * as T from '../lib/three-0.187.0.min.js';
 import { LIEU } from './lieu.js';
+import { transcription } from './transcriptions.js';
 import { morceau, uneDe, sansImage, emblemeDe, mesurer } from './modele.js';
 import { alea } from './formes.js';
 import { toile, texture } from './etiquettes.js';
@@ -49,24 +50,32 @@ export function creerDeposes(table, { demander = () => {}, refaire = () => {} } 
   /** Une coupure : le journal plié à sa page, ou la feuille où l'on a recopié celle d'un volume. Sans image publique : le même journal, sa fiche dessus ; ou la fiche seule. */
   function coupure(c, copie) {
     const sans = sansImage(c), F = !copie ? { l: JOURNAL.l, h: JOURNAL.h, coupure: sans ? placeFiche(c, JOURNAL.l, JOURNAL.h) : placeCoupure(c) } : sans ? { ...FICHE, coupure: { x: 0, y: 0, ...FICHE } } : feuilleDe(c);
-    const vue = !sans ? morceau(c, 1) : copie ? null : emblemeDe(c.j)?.f, dessin = !sans ? (copie ? feuilleCopiee : pageEnVrac) : copie ? ficheCarton : pageEtFiche;
+    const vue = !sans ? morceau(c, 1) : copie ? null : emblemeDe(c.j)?.f, dessin = copie ? feuilleCopiee : pageEnVrac;
     const [t, x] = toile(Math.round(F.l * LOIN), Math.round(F.h * LOIN));
     x.fillStyle = copie ? '#e8e5dc' : '#d9d0ba'; x.fillRect(0, 0, t.width, t.height);
     const p = table.fascicule({ id: c.id, p: 8, titre: { l: F.l, h: F.h }, toile: [t, x], feuille: copie, raide: copie && sans, signet: copie ? null : signetDe(c, F.coupure) }, groupe), loin = p.dessus.material.uniforms.uCarte.value;
-    let pres = null;
+    let pres = null, texte = '';
+    const tracer = (x, t, i) => {
+      if (!sans) dessin(x, t.width, t.height, c, i, null, vue);
+      else if (copie) ficheCarton(x, t.width, t.height, c, texte);
+      else pageEtFiche(x, t.width, t.height, c, i, texte);
+    };
     const peindre = () => {
       if (p.jete) return;
       const i = vraie(vue, peindre);
       if (i && !sans && mesurer(c, 1, i.width, i.height)) { jeter(p); refaire(); return; }
-      dessin(x, t.width, t.height, c, i, null, vue); loin.needsUpdate = true; demander();
+      tracer(x, t, i); loin.needsUpdate = true; demander();
     };
     return Object.assign(p, {
       l: F.l, h: F.h, e: copie ? 0.02 : 0.3, coupure: F.coupure, bas: copie ? 0 : 3.4, haut: 0, peindre,
       affiner() {
         if (pres) return;
         const [tp, xp] = toile(Math.round(F.l * PRES), Math.round(F.h * PRES)), carte = pres = texture(tp);
-        const repeindre = () => { if (pres !== carte) return; dessin(xp, tp.width, tp.height, c, vraie(vue, repeindre, { fine: true }), null, vue); carte.needsUpdate = true; demander(); };
+        const repeindre = () => { if (pres !== carte) return; tracer(xp, tp, vraie(vue, repeindre, { fine: true })); carte.needsUpdate = true; demander(); };
         repeindre(); habiller(p, carte);
+        if (sans && !texte) transcription(c)?.then((lu) => {
+          if (lu && !p.jete) { texte = lu; peindre(); repeindre(); }
+        });
       },
       emousser() { if (pres) { const vieux = pres; pres = null; habiller(p, loin); vieux.dispose(); } },
       liberer() { pres = null; loin.dispose(); },

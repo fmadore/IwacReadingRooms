@@ -2,6 +2,15 @@
 
 All notable changes to IWAC Reading Rooms. Versions follow [semantic versioning](https://semver.org/); dates are ISO 8601.
 
+## Unreleased
+
+### Added
+
+- Open a public transcription in the room or list when a press clipping has no public scan. The card shows the opening lines. The reader keeps the scroll position while the room stays open.
+- Start reading from the table or compare two documents directly. The camera reaches the table sooner.
+- Reuse versioned room files and previously read public texts in a 40 MiB browser cache. Clear it separately from the table and reading history.
+- Grande Salle’s three cabinets now frame the outer stacks on phones. Tightly folded newspapers sit inside the dividers and cast deeper shadows along their inner edges.
+
 ## 0.2.0 — 2027-01-02
 
 ### Added

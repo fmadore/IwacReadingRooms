@@ -72,7 +72,7 @@ function dire(x, texte, px, py, k, fond, corps = 0.6) {
 }
 
 /** La fiche d'une coupure : le journal et la date, le titre, qui signe et à quelle page, ce qui manque, et qui garde le journal. */
-export function ficheCarton(x, L, H, c) {
+export function ficheCarton(x, L, H, c, texte = '') {
   const k = L / FICHE.l, r = tirage(Number(c.id) * 7 + 3), T = dits().carton, m = 1.35 * k, l = L - 2 * m, fond = ['#ede5d1', '#efe8d7', '#e9e0ca'][Math.floor(r() * 3)];
   x.save(); x.fillStyle = fond; x.fillRect(-9, -9, L + 18, H + 18);
   // la pâte du bristol : des fibres et de petits points
@@ -93,7 +93,17 @@ export function ficheCarton(x, L, H, c) {
   x.direction = 'ltr';
   const signe = [c.a.join(', '), c.p?.length ? T.page(c.p) : ''].filter(Boolean).join('   ·   ');
   if (signe) { x.fillStyle = brun(0.95); ligne(x, signe, m, y - corps * 0.2 + 0.72 * k, l, 0.68 * k, 'Source Serif 4', { graisse: 400, aligne: 'left' }); }
-  const bande = { x: m, y: 10.25 * k, l, h: 1.95 * k }; hacher(x, bande, k, 0.2); dire(x, T.absente, m + 0.6 * k, bande.y + 0.33 * k, k, fond);
+  if (texte) {
+    // Un extrait du texte public sur le carton, jamais une imitation de la page du journal.
+    const haut = Math.max(8.7 * k, y + (signe ? 1.1 : .35) * k);
+    x.textAlign = droite ? 'right' : 'left'; x.direction = droite ? 'rtl' : 'ltr';
+    x.font = `400 ${.60 * k}px "Source Serif 4", serif`; x.fillStyle = ENCRE;
+    const extrait = couper(x, texte.slice(0, 640), l, Math.max(1, Math.floor((12.35 * k - haut) / (.80 * k))));
+    for (const [i, t] of extrait.entries()) x.fillText(t, droite ? L - m : m, haut + (i + 1) * .80 * k, l);
+    x.direction = 'ltr';
+  } else {
+    const bande = { x: m, y: 10.25 * k, l, h: 1.95 * k }; hacher(x, bande, k, 0.2); dire(x, T.absente, m + 0.6 * k, bande.y + 0.33 * k, k, fond);
+  }
   x.fillStyle = brun(0.92); if (c.source) ligne(x, T.gardien(c.source), m, 13.05 * k, l * 0.7, 0.5 * k, 'Public Sans', { graisse: 500, aligne: 'left' });
   x.fillStyle = brun(0.66); ligne(x, c.f, L - m, 13.05 * k, l * 0.28, 0.46 * k, 'Fira Sans Condensed', { aligne: 'right' });
   // le trou de la tringle, comme aux fiches d'un catalogue
@@ -104,9 +114,9 @@ export function ficheCarton(x, L, H, c) {
   x.restore();
 }
 /** Un journal en vrac dont la page n'est pas publique, et sa fiche posée dessus. La page est celle que l'on voyait dans la salle (maquette : laquelle). */
-export function pageEtFiche(x, L, H, c, logo) {
+export function pageEtFiche(x, L, H, c, logo, texte) {
   const k = L / LIEU.format.l, P = placeFiche(c, LIEU.format.l, LIEU.format.h), [t, q] = toile(Math.round(P.l * k), Math.round(P.h * k));
-  teteDeJournal(x, L, H, c.titre.nom, logo, tirage((c.exemplaire?.maquette ?? Number(c.id)) * 7 + 3)); ficheCarton(q, t.width, t.height, c);
+  teteDeJournal(x, L, H, c.titre.nom, logo, tirage((c.exemplaire?.maquette ?? Number(c.id)) * 7 + 3)); ficheCarton(q, t.width, t.height, c, texte);
   x.save(); x.translate((P.x + P.l / 2) * k, (P.y + P.h / 2) * k); x.rotate(-P.biais); x.shadowColor = 'rgba(34,24,12,.62)'; x.shadowBlur = 0.7 * k; x.shadowOffsetY = 0.22 * k; x.drawImage(t, -t.width / 2, -t.height / 2); x.restore();
   return P;
 }
