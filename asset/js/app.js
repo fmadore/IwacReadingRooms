@@ -241,7 +241,7 @@ function proposerLecture() {
   const table = aTable(etat), o = table ? etat.pres && modele.cles.get(etat.vise)?.objet : etat.objet;
   const c = o?.m && sansImage(o) ? o : null;
   if (c !== courant) {
-    if (article.open) article.close();
+    if (article.open) fermerArticle();
     courant = c;
     texte = '';
     if (c) chercherTexte(c);
@@ -283,12 +283,18 @@ function lireArticle() {
   $('signature-article').textContent = c.a.join(', ');
   $('texte-article').textContent = texte;
   article.showModal();
-  feuille.scrollTop = lignes.get(c) || 0;
   feuille.focus({ preventScroll: true });
+  feuille.scrollTop = lignes.get(c) || 0;
 }
-feuille.addEventListener('scroll', () => { if (courant && article.open) lignes.set(courant, feuille.scrollTop); });
-$('retour-article').addEventListener('click', () => article.close());
-article.addEventListener('click', (e) => { if (e.target === article) article.close(); });
+function fermerArticle() {
+  // Échap peut précéder le dernier évènement de défilement. Une fois la feuille
+  // masquée, WebKit ne donne plus sa position de lecture.
+  lignes.set(courant, feuille.scrollTop);
+  article.close();
+}
+article.addEventListener('cancel', (e) => { e.preventDefault(); fermerArticle(); });
+$('retour-article').addEventListener('click', fermerArticle);
+article.addEventListener('click', (e) => { if (e.target === article) fermerArticle(); });
 $('lecture-pres').addEventListener('click', lireArticle);
 $('lecture').addEventListener('click', () => { if (texte) lireArticle(); else regarder(true); });
 $('comparer').addEventListener('click', () => {
